@@ -30,7 +30,9 @@ public class EmployeeService {
     public Employee getEmployeeById(Long id) {
         return employeeRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Employee not found with ID: " + id));
+                        new ResourceNotFoundException(
+                                "Employee not found with ID: " + id
+                        ));
     }
 
     // Update employee
