@@ -4,7 +4,6 @@ import AppLayout from '../layouts/AppLayout.vue'
 import DashboardView from '../views/DashboardView.vue'
 import EmployeesView from '../views/EmployeesView.vue'
 import DepartmentsView from '../views/DepartmentsView.vue'
-
 const PlaceholderView = {
   template: `
         <div style="padding: 10px 0">
@@ -40,8 +39,8 @@ const router = createRouter({
 
         {
           path: 'customers',
-          component: PlaceholderView,
-          meta: { title: 'Customers' },
+          name: 'customers',
+          component: () => import('../views/CustomersView.vue')
         },
         {
           path: 'orders',
