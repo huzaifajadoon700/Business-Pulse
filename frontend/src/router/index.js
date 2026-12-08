@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '../layouts/AppLayout.vue'
 import DashboardView from '../views/DashboardView.vue'
 import EmployeesView from '../views/EmployeesView.vue'
+import DepartmentsView from '../views/DepartmentsView.vue'
 
 const PlaceholderView = {
   template: `
@@ -35,11 +36,8 @@ const router = createRouter({
           name: 'employees',
           component: EmployeesView,
         },
-        {
-          path: 'departments',
-          component: PlaceholderView,
-          meta: { title: 'Departments' },
-        },
+        { path: 'departments', name: 'departments', component: DepartmentsView },
+
         {
           path: 'customers',
           component: PlaceholderView,
