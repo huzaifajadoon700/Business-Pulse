@@ -8,6 +8,8 @@ import {
 import api from '../services/api';
 
 const employees = ref([]);
+const departments = ref([]);
+const departmentsLoading = ref(false);
 const loading = ref(false);
 const saving = ref(false);
 const error = ref('');
@@ -26,12 +28,10 @@ const emptyForm = () => ({
 
 const form = ref(emptyForm());
 
-const departments = computed(() => {
-    const unique = [...new Set(
-        employees.value.map(e => e.department).filter(Boolean)
-    )];
-    return ['All Departments', ...unique];
-});
+const departmentOptions = computed(() => [
+    'All Departments',
+    ...departments.value.map(department => department.name)
+]);
 
 const filteredEmployees = computed(() => {
     const term = search.value.toLowerCase().trim();
@@ -62,6 +62,20 @@ async function fetchEmployees() {
         console.error(err);
     } finally {
         loading.value = false;
+    }
+}
+
+async function fetchDepartments() {
+    departmentsLoading.value = true;
+
+    try {
+        const response = await api.get('/departments');
+        departments.value = response.data;
+    } catch (err) {
+        console.error('Could not load departments:', err);
+        error.value = 'Could not load departments. Please check the backend.';
+    } finally {
+        departmentsLoading.value = false;
     }
 }
 
@@ -156,7 +170,10 @@ function formatSalary(salary) {
     }).format(salary ?? 0);
 }
 
-onMounted(fetchEmployees);
+onMounted(() => {
+    fetchEmployees();
+    fetchDepartments();
+});
 </script>
 
 <template>
@@ -198,7 +215,11 @@ onMounted(fetchEmployees);
             </div>
 
             <select v-model="departmentFilter" class="department-select">
-                <option v-for="department in departments" :key="department">
+                <option
+                    v-for="department in departmentOptions"
+                    :key="department"
+                    :value="department"
+                >
                     {{ department }}
                 </option>
             </select>
@@ -326,8 +347,23 @@ onMounted(fetchEmployees);
 
                         <div class="form-group">
                             <label>Department</label>
-                            <input v-model="form.department" type="text"
-                                placeholder="e.g. Engineering" required />
+                            <select
+                                v-model="form.department"
+                                required
+                                :disabled="departmentsLoading || departments.length === 0"
+                            >
+                                <option value="" disabled>
+                                    {{ departmentsLoading ? 'Loading departments...' : 'Select Department' }}
+                                </option>
+
+                                <option
+                                    v-for="department in departments"
+                                    :key="department.id"
+                                    :value="department.name"
+                                >
+                                    {{ department.name }}
+                                </option>
+                            </select>
                         </div>
 
                         <div class="form-group">
@@ -712,7 +748,8 @@ td {
     font-weight: 600;
 }
 
-.form-group input {
+.form-group input,
+.form-group select {
     width: 100%;
     border: 1px solid #e1e7ef;
     border-radius: 8px;
@@ -721,7 +758,8 @@ td {
     font-size: 13px;
 }
 
-.form-group input:focus {
+.form-group input:focus,
+.form-group select:focus {
     border-color: #315ee7;
     box-shadow: 0 0 0 3px #315ee71a;
 }

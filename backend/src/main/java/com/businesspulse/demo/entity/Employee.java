@@ -3,7 +3,7 @@ package com.businesspulse.demo.entity;
 import jakarta.validation.constraints.*;
 import jakarta.persistence.*;
 import java.time.LocalDate;
-
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Table(name = "employees")
@@ -23,6 +23,12 @@ public class Employee {
 
     @NotBlank(message = "Department is required")
     private String department;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_id")
+    @JsonIgnore
+    private Department departmentEntity;
+
 
     @NotNull(message = "Salary is required")
     @Positive(message = "Salary must be greater than zero")
@@ -80,5 +86,13 @@ public class Employee {
 
     public void setJoiningDate(LocalDate joiningDate) {
         this.joiningDate = joiningDate;
+    }
+
+    public Department getDepartmentEntity() {
+        return departmentEntity;
+    }
+
+    public void setDepartmentEntity(Department departmentEntity) {
+        this.departmentEntity = departmentEntity;
     }
 }

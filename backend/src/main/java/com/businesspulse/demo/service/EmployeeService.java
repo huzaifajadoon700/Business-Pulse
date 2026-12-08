@@ -1,19 +1,25 @@
-
 package com.businesspulse.demo.service;
 
 import com.businesspulse.demo.entity.Employee;
+import com.businesspulse.demo.entity.Department;
 import com.businesspulse.demo.repository.EmployeeRepository;
-import org.springframework.stereotype.Service;
+import com.businesspulse.demo.repository.DepartmentRepository;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
+
+import org.springframework.stereotype.Service;
 import java.util.List;
 
 @Service
 public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
+    private final DepartmentRepository departmentRepository;
 
-    public EmployeeService(EmployeeRepository employeeRepository) {
+    public EmployeeService(
+            EmployeeRepository employeeRepository,
+            DepartmentRepository departmentRepository) {
         this.employeeRepository = employeeRepository;
+        this.departmentRepository = departmentRepository;
     }
 
     // Get all employees
@@ -23,6 +29,15 @@ public class EmployeeService {
 
     // Add employee
     public Employee createEmployee(Employee employee) {
+
+        Department department = departmentRepository
+                .findByNameIgnoreCase(employee.getDepartment())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Department not found: " + employee.getDepartment()
+                ));
+
+        employee.setDepartmentEntity(department);
+
         return employeeRepository.save(employee);
     }
 
@@ -40,9 +55,16 @@ public class EmployeeService {
 
         Employee employee = getEmployeeById(id);
 
+        Department department = departmentRepository
+                .findByNameIgnoreCase(updatedEmployee.getDepartment())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Department not found: " + updatedEmployee.getDepartment()
+                ));
+
         employee.setName(updatedEmployee.getName());
         employee.setEmail(updatedEmployee.getEmail());
         employee.setDepartment(updatedEmployee.getDepartment());
+        employee.setDepartmentEntity(department);
         employee.setSalary(updatedEmployee.getSalary());
         employee.setJoiningDate(updatedEmployee.getJoiningDate());
 
