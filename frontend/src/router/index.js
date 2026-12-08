@@ -40,12 +40,12 @@ const router = createRouter({
         {
           path: 'customers',
           name: 'customers',
-          component: () => import('../views/CustomersView.vue')
+          component: () => import('../views/CustomersView.vue'),
         },
         {
           path: 'orders',
-          component: PlaceholderView,
-          meta: { title: 'Orders' },
+          name: 'orders',
+          component: () => import('../views/OrdersView.vue'),
         },
         {
           path: 'reports',
