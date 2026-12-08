@@ -1,12 +1,5 @@
 <template>
-  <div>
-    <nav class="navbar">
-      <h2>BusinessPulse</h2>
-      <router-link to="/employees">Employees</router-link>
-    </nav>
-
-    <RouterView />
-  </div>
+  <RouterView />
 </template>
 
 <style>
@@ -16,21 +9,18 @@
 
 body {
   margin: 0;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
   background: #f8fafc;
-  color: #1e293b;
+  color: #0f172a;
 }
 
-.navbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 30px;
-  background: #0f172a;
-  color: white;
-}
-
-.navbar a {
-  color: white;
-  text-decoration: none;
+button,
+input {
+  font: inherit;
 }
 </style>
