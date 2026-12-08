@@ -32,4 +32,9 @@ public class ReportsController {
     public List<Map<String, Object>> getTopCustomers() {
         return reportsService.getTopCustomers();
     }
+
+    @GetMapping("/monthly-orders")
+    public List<Map<String, Object>> getMonthlyOrderTrends() {
+        return reportsService.getMonthlyOrderTrends();
+    }
 }

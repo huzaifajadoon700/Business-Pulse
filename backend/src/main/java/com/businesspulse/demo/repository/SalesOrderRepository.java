@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import org.springframework.data.repository.query.Param;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -49,4 +51,12 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     """)
     List<Object[]> getTopCustomersByOrderValue();
 
+    @Query(value = """
+    SELECT TO_CHAR(order_date, 'YYYY-MM') AS month,
+           COUNT(*) AS total
+    FROM orders
+    GROUP BY TO_CHAR(order_date, 'YYYY-MM')
+    ORDER BY month
+    """, nativeQuery = true)
+    List<Object[]> getMonthlyOrderCounts();
 }

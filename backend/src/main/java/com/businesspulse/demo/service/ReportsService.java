@@ -61,4 +61,15 @@ public class ReportsService {
                 ))
                 .toList();
     }
+    // Monthly order trends
+    public List<Map<String, Object>> getMonthlyOrderTrends() {
+
+        return salesOrderRepository.getMonthlyOrderCounts()
+                .stream()
+                .map(row -> Map.<String, Object>of(
+                        "month", row[0],
+                        "total", row[1]
+                ))
+                .toList();
+    }
 }
