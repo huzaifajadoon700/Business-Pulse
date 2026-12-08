@@ -3,7 +3,8 @@
 import { ref, computed, onMounted } from 'vue';
 import {
     Users, Plus, Search, Pencil, Trash2, X,
-    LoaderCircle, RefreshCw, Mail, Building2
+    LoaderCircle, RefreshCw, Mail, Building2,
+    Eye, Wallet, CalendarDays
 } from 'lucide-vue-next';
 import api from '../services/api';
 
@@ -17,6 +18,8 @@ const search = ref('');
 const departmentFilter = ref('All Departments');
 const showModal = ref(false);
 const editingId = ref(null);
+const showDetailsModal = ref(false);
+const selectedEmployee = ref(null);
 
 const emptyForm = () => ({
     name: '',
@@ -77,6 +80,22 @@ async function fetchDepartments() {
     } finally {
         departmentsLoading.value = false;
     }
+}
+
+function openDetailsModal(employee) {
+    selectedEmployee.value = employee;
+    showDetailsModal.value = true;
+}
+
+function closeDetailsModal() {
+    showDetailsModal.value = false;
+    selectedEmployee.value = null;
+}
+
+function editSelectedEmployee() {
+    const employee = selectedEmployee.value;
+    closeDetailsModal();
+    if (employee) openEditModal(employee);
 }
 
 function openAddModal() {
@@ -295,6 +314,14 @@ onMounted(() => {
                             <td>
                                 <div class="actions">
                                     <button
+                                        class="view-btn"
+                                        title="View employee details"
+                                        @click="openDetailsModal(employee)"
+                                    >
+                                        <Eye :size="16" />
+                                    </button>
+
+                                    <button
                                         class="edit-btn"
                                         title="Edit employee"
                                         @click="openEditModal(employee)"
@@ -314,6 +341,84 @@ onMounted(() => {
                         </tr>
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <!-- Employee Details Modal -->
+        <div
+            v-if="showDetailsModal && selectedEmployee"
+            class="modal-overlay"
+            @click.self="closeDetailsModal"
+        >
+            <div class="modal profile-modal">
+                <div class="modal-header">
+                    <div>
+                        <h2>Employee Profile</h2>
+                        <p>Complete employee information.</p>
+                    </div>
+
+                    <button class="close-btn" @click="closeDetailsModal">
+                        <X :size="20" />
+                    </button>
+                </div>
+
+                <div class="profile-content">
+                    <div class="profile-top">
+                        <div class="profile-avatar">
+                            {{ selectedEmployee.name?.charAt(0).toUpperCase() }}
+                        </div>
+
+                        <div>
+                            <h2>{{ selectedEmployee.name }}</h2>
+                            <span>Employee #{{ selectedEmployee.id }}</span>
+                        </div>
+                    </div>
+
+                    <div class="profile-details">
+                        <div class="profile-detail">
+                            <Mail :size="18" />
+                            <div>
+                                <span>Email Address</span>
+                                <strong>{{ selectedEmployee.email }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-detail">
+                            <Building2 :size="18" />
+                            <div>
+                                <span>Department</span>
+                                <strong>{{ selectedEmployee.department }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-detail">
+                            <Wallet :size="18" />
+                            <div>
+                                <span>Monthly Salary</span>
+                                <strong>Rs. {{ formatSalary(selectedEmployee.salary) }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-detail">
+                            <CalendarDays :size="18" />
+                            <div>
+                                <span>Joining Date</span>
+                                <strong>{{ selectedEmployee.joiningDate }}</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button class="cancel-btn" @click="closeDetailsModal">
+                        Close
+                    </button>
+
+                    <button class="primary-btn" @click="editSelectedEmployee">
+                        <Pencil :size="15" />
+                        Edit Employee
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -517,6 +622,7 @@ onMounted(() => {
 }
 
 .refresh-btn,
+.view-btn,
 .edit-btn,
 .delete-btn,
 .close-btn {
@@ -787,6 +893,97 @@ td {
     cursor: pointer;
     color: #475569;
     font-size: 13px;
+}
+
+
+/* Employee profile view */
+.view-btn {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 1px solid #e5eaf1;
+    background: white;
+    border-radius: 8px;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.view-btn:hover {
+    background: #edf2ff;
+    color: #315ee7;
+}
+
+.profile-modal {
+    max-width: 520px;
+}
+
+.profile-content {
+    margin-top: 10px;
+}
+
+.profile-top {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 20px;
+    background: #f8faff;
+    border-radius: 12px;
+    margin-bottom: 22px;
+}
+
+.profile-avatar {
+    width: 58px;
+    height: 58px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #eaf0ff;
+    color: #315ee7;
+    font-size: 23px;
+    font-weight: 700;
+}
+
+.profile-top h2 {
+    font-size: 18px;
+    margin: 0 0 6px;
+    color: #172033;
+}
+
+.profile-top span {
+    font-size: 12px;
+    color: #8993a5;
+}
+
+.profile-details {
+    display: grid;
+    gap: 18px;
+}
+
+.profile-detail {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    color: #315ee7;
+}
+
+.profile-detail div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.profile-detail span {
+    color: #8993a5;
+    font-size: 11px;
+}
+
+.profile-detail strong {
+    color: #263449;
+    font-size: 13px;
+    overflow-wrap: anywhere;
 }
 
 @media (max-width: 700px) {
