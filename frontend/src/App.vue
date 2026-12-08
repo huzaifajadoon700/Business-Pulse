@@ -1,11 +1,36 @@
-<script setup></script>
-
 <template>
-  <h1>You did it!</h1>
-  <p>
-    Visit <a href="https://vuejs.org/" target="_blank" rel="noopener">vuejs.org</a> to read the
-    documentation
-  </p>
+  <div>
+    <nav class="navbar">
+      <h2>BusinessPulse</h2>
+      <router-link to="/employees">Employees</router-link>
+    </nav>
+
+    <RouterView />
+  </div>
 </template>
 
-<style scoped></style>
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 30px;
+  background: #0f172a;
+  color: white;
+}
+
+.navbar a {
+  color: white;
+  text-decoration: none;
+}
+</style>
