@@ -1,13 +1,11 @@
-
 package com.businesspulse.demo.controller;
 
-import com.businesspulse.demo.entity.Employee;
 import com.businesspulse.demo.repository.EmployeeRepository;
 
 import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.LinkedHashMap;
 
 @RestController
 @RequestMapping("/api/dashboard")
@@ -23,19 +21,41 @@ public class DashboardController {
     @GetMapping("/summary")
     public Map<String, Object> getDashboardSummary() {
 
-        List<Employee> employees = employeeRepository.findAll();
+        Map<String, Long> departmentBreakdown = new LinkedHashMap<>();
 
-        Map<String, Long> departmentBreakdown = employees.stream()
-                .filter(employee -> employee.getDepartment() != null)
-                .collect(Collectors.groupingBy(
-                        Employee::getDepartment,
-                        Collectors.counting()
-                ));
+        List<Object[]> departmentResults =
+                employeeRepository.countEmployeesByDepartment();
 
-        return Map.of(
-                "totalEmployees", employeeRepository.count(),
-                "totalDepartments", departmentBreakdown.size(),
-                "departmentBreakdown", departmentBreakdown
-        );
+        for (Object[] row : departmentResults) {
+            departmentBreakdown.put(
+                    (String) row[0],
+                    (Long) row[1]
+            );
+        }
+
+        Double totalSalary = employeeRepository.getTotalSalaryExpenditure();
+
+        Map<String, Object> response = new LinkedHashMap<>();
+
+        response.put("totalEmployees", employeeRepository.count());
+        response.put("totalDepartments", departmentBreakdown.size());
+        response.put("departmentBreakdown", departmentBreakdown);
+        response.put("totalSalaryExpenditure", totalSalary);
+
+        return response;
+    }
+
+    @GetMapping("/salary-by-department")
+    public List<Map<String, Object>> getSalaryByDepartment() {
+
+        List<Object[]> results =
+                employeeRepository.getSalaryByDepartment();
+
+        return results.stream().map(row -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("department", row[0]);
+            item.put("totalSalary", row[1]);
+            return item;
+        }).toList();
     }
 }

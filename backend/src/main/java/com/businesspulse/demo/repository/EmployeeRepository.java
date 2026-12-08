@@ -2,7 +2,34 @@ package com.businesspulse.demo.repository;
 
 import com.businesspulse.demo.entity.Employee;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-public interface EmployeeRepository
-        extends JpaRepository<Employee, Long> {
+import java.util.List;
+
+public interface EmployeeRepository extends JpaRepository<Employee, Long> {
+
+    @Query("""
+        SELECT d.name, COUNT(e.id)
+        FROM Employee e
+        JOIN e.departmentEntity d
+        GROUP BY d.id, d.name
+        ORDER BY d.name
+    """)
+    List<Object[]> countEmployeesByDepartment();
+
+    @Query("""
+        SELECT COALESCE(SUM(e.salary), 0)
+        FROM Employee e
+    """)
+    Double getTotalSalaryExpenditure();
+
+    @Query("""
+        SELECT d.name, COALESCE(SUM(e.salary), 0)
+        FROM Employee e
+        JOIN e.departmentEntity d
+        GROUP BY d.id, d.name
+        ORDER BY d.name
+    """)
+    List<Object[]> getSalaryByDepartment();
 }
