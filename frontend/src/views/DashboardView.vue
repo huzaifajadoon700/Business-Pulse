@@ -1,6 +1,14 @@
+
 <script setup>
-import { ref, onMounted } from 'vue'
-import { Users, Building2, DollarSign, ShoppingCart, RefreshCw } from 'lucide-vue-next'
+import { ref, computed, onMounted } from 'vue'
+import {
+  Users,
+  Building2,
+  DollarSign,
+  ShoppingCart,
+  RefreshCw,
+  Wallet,
+} from 'lucide-vue-next'
 
 import api from '../services/api'
 
@@ -11,6 +19,31 @@ const dashboard = ref({
   totalEmployees: 0,
   totalDepartments: 0,
   departmentBreakdown: {},
+  totalSalaryExpenditure: 0,
+})
+
+const salaryByDepartment = ref([])
+
+const formatCurrency = (amount) => {
+  return new Intl.NumberFormat('en-PK', {
+    style: 'currency',
+    currency: 'PKR',
+    maximumFractionDigits: 0,
+  }).format(Number(amount) || 0)
+}
+
+const maxDepartmentSalary = computed(() => {
+  return Math.max(
+    0,
+    ...salaryByDepartment.value.map(item => Number(item.totalSalary) || 0)
+  )
+})
+
+const maxDepartmentEmployees = computed(() => {
+  return Math.max(
+    0,
+    ...Object.values(dashboard.value.departmentBreakdown).map(Number)
+  )
 })
 
 async function fetchDashboard() {
@@ -18,8 +51,13 @@ async function fetchDashboard() {
   error.value = ''
 
   try {
-    const response = await api.get('/dashboard/summary')
-    dashboard.value = response.data
+    const [summaryResponse, salaryResponse] = await Promise.all([
+      api.get('/dashboard/summary'),
+      api.get('/dashboard/salary-by-department'),
+    ])
+
+    dashboard.value = summaryResponse.data
+    salaryByDepartment.value = salaryResponse.data
   } catch (err) {
     console.error(err)
     error.value = 'Unable to load dashboard statistics.'
@@ -36,6 +74,7 @@ const stats = [
     },
     icon: Users,
     color: 'blue',
+    live: true,
   },
   {
     title: 'Total Departments',
@@ -44,18 +83,30 @@ const stats = [
     },
     icon: Building2,
     color: 'purple',
+    live: true,
+  },
+  {
+    title: 'Total Salary Expenditure',
+    get value() {
+      return formatCurrency(dashboard.value.totalSalaryExpenditure)
+    },
+    icon: Wallet,
+    color: 'green',
+    live: true,
   },
   {
     title: 'Total Revenue',
     value: 'Coming soon',
     icon: DollarSign,
-    color: 'green',
+    color: 'orange',
+    live: false,
   },
   {
     title: 'Total Orders',
     value: 'Coming soon',
     icon: ShoppingCart,
     color: 'orange',
+    live: false,
   },
 ]
 
@@ -70,9 +121,9 @@ onMounted(fetchDashboard)
         <p>Welcome back! Here's what's happening in your business.</p>
       </div>
 
-      <button class="refresh-btn" @click="fetchDashboard">
+      <button class="refresh-btn" @click="fetchDashboard" :disabled="loading">
         <RefreshCw :size="16" />
-        Refresh
+        {{ loading ? 'Refreshing...' : 'Refresh' }}
       </button>
     </div>
 
@@ -80,37 +131,36 @@ onMounted(fetchDashboard)
       {{ error }}
     </div>
 
+    <!-- Statistics Cards -->
     <div class="stats-grid">
       <div v-for="stat in stats" :key="stat.title" class="stat-card">
         <div class="stat-icon" :class="stat.color">
           <component :is="stat.icon" :size="22" />
         </div>
 
-        <div>
+        <div class="stat-details">
           <p>{{ stat.title }}</p>
-          <h2>
-            {{
-              (loading && stat.title.includes('Employee')) ||
-              (loading && stat.title.includes('Department'))
-                ? '...'
-                : stat.value
-            }}
-          </h2>
+          <h2>{{ loading && stat.live ? '...' : stat.value }}</h2>
         </div>
       </div>
     </div>
 
+    <!-- Analytics -->
     <div class="content-grid">
+
+      <!-- Employees by Department -->
       <div class="content-card">
         <div class="card-heading">
           <h3>Employees by Department</h3>
           <span>Live data</span>
         </div>
 
-        <div v-if="loading" class="empty-message">Loading department data...</div>
+        <div v-if="loading" class="empty-message">
+          Loading department data...
+        </div>
 
         <div
-          v-else-if="Object.keys(dashboard.departmentBreakdown).length === 0"
+          v-else-if="Object.keys(dashboard.departmentBreakdown || {}).length === 0"
           class="empty-message"
         >
           No department data available.
@@ -131,7 +181,9 @@ onMounted(fetchDashboard)
               <div
                 class="progress-fill"
                 :style="{
-                  width: (count / dashboard.totalEmployees) * 100 + '%',
+                  width: maxDepartmentEmployees
+                    ? (Number(count) / maxDepartmentEmployees) * 100 + '%'
+                    : '0%',
                 }"
               ></div>
             </div>
@@ -139,19 +191,68 @@ onMounted(fetchDashboard)
         </div>
       </div>
 
+      <!-- Salary by Department -->
       <div class="content-card">
+        <div class="card-heading">
+          <h3>Salary by Department</h3>
+          <span>Live data</span>
+        </div>
+
+        <div v-if="loading" class="empty-message">
+          Loading salary data...
+        </div>
+
+        <div
+          v-else-if="salaryByDepartment.length === 0"
+          class="empty-message"
+        >
+          No salary data available.
+        </div>
+
+        <div v-else class="department-list">
+          <div
+            v-for="item in salaryByDepartment"
+            :key="item.department"
+            class="department-item"
+          >
+            <div class="department-info">
+              <strong>{{ item.department }}</strong>
+              <span>{{ formatCurrency(item.totalSalary) }}</span>
+            </div>
+
+            <div class="progress-track">
+              <div
+                class="progress-fill salary-fill"
+                :style="{
+                  width: maxDepartmentSalary
+                    ? (Number(item.totalSalary) / maxDepartmentSalary) * 100 + '%'
+                    : '0%',
+                }"
+              ></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Welcome Card -->
+      <div class="content-card welcome-card">
         <div class="card-heading">
           <h3>BusinessPulse</h3>
         </div>
 
         <div class="welcome-content">
           <h2>Your business at a glance.</h2>
-          <p>Manage employees, departments, customers and orders from one central dashboard.</p>
+          <p>
+            Manage employees, departments, customers and orders from one
+            central dashboard.
+          </p>
+
           <div class="welcome-icon">
             <Building2 :size="40" />
           </div>
         </div>
       </div>
+
     </div>
   </div>
 </template>
@@ -191,11 +292,21 @@ onMounted(fetchDashboard)
   border-radius: 8px;
   padding: 10px 14px;
   cursor: pointer;
+  transition: 0.2s;
+}
+
+.refresh-btn:hover {
+  background: #f7f9fc;
+}
+
+.refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 18px;
   margin-bottom: 24px;
 }
@@ -212,11 +323,13 @@ onMounted(fetchDashboard)
   display: flex;
   align-items: center;
   gap: 15px;
+  min-width: 0;
 }
 
 .stat-icon {
   width: 46px;
   height: 46px;
+  flex-shrink: 0;
   border-radius: 10px;
   display: grid;
   place-items: center;
@@ -226,14 +339,17 @@ onMounted(fetchDashboard)
   background: #edf2ff;
   color: #315ee7;
 }
+
 .stat-icon.purple {
   background: #f3edff;
   color: #8055cc;
 }
+
 .stat-icon.green {
   background: #eaf8ef;
   color: #269b58;
 }
+
 .stat-icon.orange {
   background: #fff3e8;
   color: #df8735;
@@ -246,13 +362,14 @@ onMounted(fetchDashboard)
 }
 
 .stat-card h2 {
-  font-size: 23px;
+  font-size: 20px;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .content-grid {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -261,6 +378,7 @@ onMounted(fetchDashboard)
   justify-content: space-between;
   align-items: center;
   margin-bottom: 23px;
+  gap: 10px;
 }
 
 .card-heading h3 {
@@ -274,21 +392,29 @@ onMounted(fetchDashboard)
   padding: 5px 9px;
   border-radius: 20px;
   font-size: 10px;
+  white-space: nowrap;
 }
 
 .department-item {
   margin-bottom: 20px;
 }
 
+.department-item:last-child {
+  margin-bottom: 0;
+}
+
 .department-info {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 9px;
   font-size: 12px;
 }
 
 .department-info span {
   color: #8993a5;
+  text-align: right;
 }
 
 .progress-track {
@@ -302,6 +428,15 @@ onMounted(fetchDashboard)
   height: 100%;
   background: #315ee7;
   border-radius: 20px;
+  transition: width 0.4s ease;
+}
+
+.salary-fill {
+  background: #269b58;
+}
+
+.welcome-card {
+  grid-column: 1 / -1;
 }
 
 .welcome-content h2 {
@@ -339,16 +474,13 @@ onMounted(fetchDashboard)
   margin-bottom: 15px;
 }
 
-@media (max-width: 1100px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
 @media (max-width: 700px) {
-  .stats-grid,
   .content-grid {
     grid-template-columns: 1fr;
+  }
+
+  .welcome-card {
+    grid-column: auto;
   }
 
   .page-heading {
