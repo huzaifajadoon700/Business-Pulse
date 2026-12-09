@@ -49,8 +49,8 @@ const router = createRouter({
         },
         {
           path: 'reports',
-          component: PlaceholderView,
-          meta: { title: 'Reports' },
+          name: 'reports',
+          component: () => import('../views/ReportsView.vue'),
         },
         {
           path: 'settings',

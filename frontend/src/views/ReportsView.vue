@@ -1,0 +1,577 @@
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import {
+  Bar,
+  Doughnut
+} from 'vue-chartjs'
+
+import {
+  Chart as ChartJS,
+  Title,
+  Tooltip,
+  Legend,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  ArcElement
+} from 'chart.js'
+
+import {
+  FileBarChart,
+  ShoppingCart,
+  DollarSign,
+  TrendingUp,
+  RefreshCw
+} from 'lucide-vue-next'
+
+import api from '../services/api'
+
+ChartJS.register(
+  Title,
+  Tooltip,
+  Legend,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  ArcElement
+)
+
+const loading = ref(false)
+const error = ref('')
+
+const summary = ref({
+  totalOrders: 0,
+  totalOrderValue: 0,
+  totalRevenue: 0
+})
+
+const monthlyOrders = ref([])
+const ordersByStatus = ref([])
+const topCustomers = ref([])
+
+const monthlyChartData = ref({
+  labels: [],
+  datasets: [
+    {
+      label: 'Orders',
+      backgroundColor: '#6366f1',
+      borderRadius: 6,
+      data: []
+    }
+  ]
+})
+
+const statusChartData = ref({
+  labels: [],
+  datasets: [
+    {
+      data: [],
+      backgroundColor: [
+        '#6366f1',
+        '#22c55e',
+        '#f59e0b',
+        '#ef4444',
+        '#06b6d4'
+      ],
+      borderWidth: 0
+    }
+  ]
+})
+
+const monthlyChartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      display: false
+    }
+  },
+  scales: {
+    y: {
+      beginAtZero: true,
+      ticks: {
+        precision: 0
+      }
+    }
+  }
+}
+
+const statusChartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      position: 'bottom'
+    }
+  }
+}
+
+function formatCurrency(value) {
+  return new Intl.NumberFormat('en-PK', {
+    style: 'currency',
+    currency: 'PKR',
+    maximumFractionDigits: 0
+  }).format(Number(value || 0))
+}
+
+async function fetchReports() {
+  loading.value = true
+  error.value = ''
+
+  try {
+    const [
+      summaryResponse,
+      statusResponse,
+      customersResponse,
+      monthlyResponse
+    ] = await Promise.all([
+      api.get('/reports/summary'),
+      api.get('/reports/orders-by-status'),
+      api.get('/reports/top-customers'),
+      api.get('/reports/monthly-orders')
+    ])
+
+    summary.value = summaryResponse.data
+    ordersByStatus.value = statusResponse.data
+    topCustomers.value = customersResponse.data
+    monthlyOrders.value = monthlyResponse.data
+
+    monthlyChartData.value = {
+      labels: monthlyOrders.value.map(item => item.month),
+      datasets: [
+        {
+          label: 'Orders',
+          backgroundColor: '#6366f1',
+          borderRadius: 6,
+          data: monthlyOrders.value.map(item => Number(item.total))
+        }
+      ]
+    }
+
+    statusChartData.value = {
+      labels: ordersByStatus.value.map(item => item.status),
+      datasets: [
+        {
+          data: ordersByStatus.value.map(item => Number(item.count)),
+          backgroundColor: [
+            '#6366f1',
+            '#22c55e',
+            '#f59e0b',
+            '#ef4444',
+            '#06b6d4'
+          ],
+          borderWidth: 0
+        }
+      ]
+    }
+
+  } catch (err) {
+    console.error('Reports loading error:', err)
+    error.value = 'Unable to load reports. Please check your backend.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(fetchReports)
+</script>
+
+<template>
+  <div class="reports-page">
+
+    <!-- Page Header -->
+    <div class="page-header">
+      <div>
+        <h1>Reports & Analytics</h1>
+        <p>Monitor business performance and order analytics.</p>
+      </div>
+
+      <button
+        class="refresh-btn"
+        @click="fetchReports"
+        :disabled="loading"
+      >
+        <RefreshCw :size="17" />
+        {{ loading ? 'Loading...' : 'Refresh Reports' }}
+      </button>
+    </div>
+
+    <!-- Error -->
+    <div v-if="error" class="error-message">
+      {{ error }}
+    </div>
+
+    <!-- Loading -->
+    <div v-if="loading" class="loading">
+      Loading reports...
+    </div>
+
+    <template v-else>
+
+      <!-- Summary Cards -->
+      <div class="stats-grid">
+
+        <div class="stat-card">
+          <div class="stat-icon purple">
+            <ShoppingCart :size="22" />
+          </div>
+          <div>
+            <p>Total Orders</p>
+            <h2>{{ summary.totalOrders }}</h2>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon blue">
+            <DollarSign :size="22" />
+          </div>
+          <div>
+            <p>Total Order Value</p>
+            <h2>{{ formatCurrency(summary.totalOrderValue) }}</h2>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon green">
+            <TrendingUp :size="22" />
+          </div>
+          <div>
+            <p>Completed Revenue</p>
+            <h2>{{ formatCurrency(summary.totalRevenue) }}</h2>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon orange">
+            <FileBarChart :size="22" />
+          </div>
+          <div>
+            <p>Order Status Types</p>
+            <h2>{{ ordersByStatus.length }}</h2>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h3>Monthly Orders</h3>
+              <p>Orders received each month</p>
+            </div>
+          </div>
+
+          <div class="chart-container">
+            <Bar
+              v-if="monthlyOrders.length"
+              :data="monthlyChartData"
+              :options="monthlyChartOptions"
+            />
+            <p v-else class="empty-message">
+              No monthly order data available.
+            </p>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h3>Orders by Status</h3>
+              <p>Distribution of order statuses</p>
+            </div>
+          </div>
+
+          <div class="chart-container doughnut-container">
+            <Doughnut
+              v-if="ordersByStatus.length"
+              :data="statusChartData"
+              :options="statusChartOptions"
+            />
+            <p v-else class="empty-message">
+              No order status data available.
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Top Customers -->
+      <div class="table-card">
+
+        <div class="card-header">
+          <div>
+            <h3>Top Customers</h3>
+            <p>Customers ranked by total order value</p>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Email</th>
+                <th>Total Orders</th>
+                <th>Total Amount</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr
+                v-for="customer in topCustomers"
+                :key="customer.customerId"
+              >
+                <td class="customer-name">
+                  {{ customer.customerName }}
+                </td>
+                <td>{{ customer.email }}</td>
+                <td>{{ customer.totalOrders }}</td>
+                <td class="amount">
+                  {{ formatCurrency(customer.totalAmount) }}
+                </td>
+              </tr>
+
+              <tr v-if="topCustomers.length === 0">
+                <td colspan="4" class="empty-message">
+                  No customer order data available.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+
+    </template>
+
+  </div>
+</template>
+
+<style scoped>
+.reports-page {
+  padding: 24px;
+  color: #1e293b;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.page-header h1 {
+  font-size: 26px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+
+.page-header p,
+.card-header p {
+  color: #64748b;
+  font-size: 14px;
+  margin: 0;
+}
+
+.refresh-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #4f46e5;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.purple {
+  color: #6366f1;
+  background: #eef2ff;
+}
+
+.blue {
+  color: #0284c7;
+  background: #e0f2fe;
+}
+
+.green {
+  color: #16a34a;
+  background: #dcfce7;
+}
+
+.orange {
+  color: #d97706;
+  background: #fef3c7;
+}
+
+.stat-card p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+.stat-card h2 {
+  font-size: 21px;
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.chart-card,
+.table-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 22px;
+  min-width: 0;
+}
+
+.card-header {
+  margin-bottom: 22px;
+}
+
+.card-header h3 {
+  font-size: 17px;
+  margin: 0 0 6px;
+  font-weight: 650;
+}
+
+.chart-container {
+  height: 280px;
+  position: relative;
+}
+
+.doughnut-container {
+  max-width: 380px;
+  margin: auto;
+}
+
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th {
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+  background: #f8fafc;
+}
+
+th,
+td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+td {
+  font-size: 14px;
+  color: #475569;
+}
+
+.customer-name {
+  color: #1e293b;
+  font-weight: 600;
+}
+
+.amount {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.loading,
+.empty-message {
+  text-align: center;
+  color: #64748b;
+  padding: 30px;
+}
+
+.error-message {
+  background: #fee2e2;
+  color: #b91c1c;
+  padding: 14px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 1100px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 750px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  .reports-page {
+    padding: 14px;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
