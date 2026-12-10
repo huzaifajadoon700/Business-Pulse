@@ -13,7 +13,6 @@ import {
 import { useRoute } from 'vue-router'
 import { computed } from 'vue'
 import { useAuth } from '../../stores/auth'
-
 const route = useRoute()
 const { user } = useAuth()
 
@@ -24,6 +23,11 @@ const menuItems = [
   { name: 'Customers', path: '/customers', icon: UserRound },
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
+  {
+    name: 'Users',
+    path: '/users',
+    icon: Users,
+  },
 ]
 
 const userInitials = computed(() => {

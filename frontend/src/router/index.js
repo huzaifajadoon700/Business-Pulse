@@ -83,6 +83,11 @@ const router = createRouter({
           component: PlaceholderView,
           meta: { title: 'Settings' },
         },
+        {
+          path: 'users',
+          name: 'users',
+          component: () => import('../views/UsersView.vue')
+        },
       ],
     },
 
