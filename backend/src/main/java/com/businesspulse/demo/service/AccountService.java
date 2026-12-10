@@ -16,31 +16,52 @@ public class AccountService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ActivityLogService activityLogService;
 
     public AccountService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            ActivityLogService activityLogService) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.activityLogService = activityLogService;
     }
 
     public User getMyProfile(String email) {
-
         return findUser(email);
     }
 
+    // Update profile
     public User updateProfile(
             String email,
             UpdateProfileRequest request) {
 
         User user = findUser(email);
 
-        user.setFullName(request.getFullName().trim());
+        String oldName = user.getFullName();
+        String newName = request.getFullName().trim();
 
-        return userRepository.save(user);
+        user.setFullName(newName);
+
+        User savedUser = userRepository.save(user);
+
+        // Log only when the name actually changes
+        if (!oldName.equals(newName)) {
+            activityLogService.logActivity(
+                    email,
+                    "UPDATE_PROFILE",
+                    "USER",
+                    savedUser.getId(),
+                    "Updated profile name from "
+                            + oldName + " to " + newName
+            );
+        }
+
+        return savedUser;
     }
 
+    // Change password
     public void changePassword(
             String email,
             ChangePasswordRequest request) {
@@ -71,7 +92,15 @@ public class AccountService {
                 passwordEncoder.encode(request.getNewPassword())
         );
 
-        userRepository.save(user);
+        User savedUser = userRepository.save(user);
+
+        activityLogService.logActivity(
+                email,
+                "CHANGE_PASSWORD",
+                "USER",
+                savedUser.getId(),
+                "Changed account password"
+        );
     }
 
     private User findUser(String email) {
