@@ -1,9 +1,11 @@
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, RouterLink } from 'vue-router'
 import { LockKeyhole, Mail, LogIn } from 'lucide-vue-next'
 import api from '../services/api'
+import { useAuth } from '../stores/auth'
 
+const { setSession } = useAuth()
 const router = useRouter()
 
 const email = ref('')
@@ -14,7 +16,7 @@ const error = ref('')
 async function handleLogin() {
   error.value = ''
 
-  if (!email.value || !password.value) {
+  if (!email.value.trim() || !password.value) {
     error.value = 'Please enter your email and password.'
     return
   }
@@ -23,22 +25,11 @@ async function handleLogin() {
 
   try {
     const response = await api.post('/auth/login', {
-      email: email.value,
+      email: email.value.trim(),
       password: password.value,
     })
 
-    const data = response.data
-
-    localStorage.setItem('token', data.token)
-    localStorage.setItem(
-      'user',
-      JSON.stringify({
-        id: data.id,
-        fullName: data.fullName,
-        email: data.email,
-        role: data.role,
-      }),
-    )
+    setSession(response.data)
 
     router.push('/')
   } catch (err) {
@@ -98,15 +89,16 @@ async function handleLogin() {
 
         <button type="submit" :disabled="loading">
           <LogIn :size="18" />
-
           {{ loading ? 'Signing in...' : 'Sign In' }}
         </button>
       </form>
+
       <p class="footer-text">
         Don't have an account?
         <RouterLink to="/register">Sign up</RouterLink>
       </p>
-      <p class="footer-text">BusinessPulse Management System</p>
+
+      <p class="footer-text secondary-footer">BusinessPulse Management System</p>
     </div>
   </div>
 </template>
@@ -226,10 +218,11 @@ button:disabled {
 
 .footer-text {
   text-align: center;
-  color: #98a1b2;
-  font-size: 12px;
+  color: #788196;
+  font-size: 13px;
   margin-top: 25px;
 }
+
 .footer-text a {
   color: #3157c8;
   font-weight: 600;
@@ -238,5 +231,11 @@ button:disabled {
 
 .footer-text a:hover {
   text-decoration: underline;
+}
+
+.secondary-footer {
+  color: #98a1b2;
+  font-size: 12px;
+  margin-top: 12px;
 }
 </style>

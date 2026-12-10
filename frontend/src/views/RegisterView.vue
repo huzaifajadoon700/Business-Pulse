@@ -1,9 +1,11 @@
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, RouterLink } from 'vue-router'
 import { UserRound, Mail, LockKeyhole, UserPlus } from 'lucide-vue-next'
 import api from '../services/api'
+import { useAuth } from '../stores/auth'
 
+const { setSession } = useAuth()
 const router = useRouter()
 
 const fullName = ref('')
@@ -15,7 +17,7 @@ const error = ref('')
 async function handleRegister() {
   error.value = ''
 
-  if (!fullName.value.trim() || !email.value || !password.value) {
+  if (!fullName.value.trim() || !email.value.trim() || !password.value) {
     error.value = 'Please complete all fields.'
     return
   }
@@ -34,18 +36,7 @@ async function handleRegister() {
       password: password.value,
     })
 
-    const data = response.data
-
-    localStorage.setItem('token', data.token)
-    localStorage.setItem(
-      'user',
-      JSON.stringify({
-        id: data.id,
-        fullName: data.fullName,
-        email: data.email,
-        role: data.role,
-      }),
-    )
+    setSession(response.data)
 
     router.push('/')
   } catch (err) {
@@ -63,6 +54,7 @@ async function handleRegister() {
         <div class="auth-icon">
           <UserPlus :size="26" />
         </div>
+
         <h1>Create Account</h1>
         <p>Register for BusinessPulse</p>
       </div>
@@ -70,8 +62,10 @@ async function handleRegister() {
       <form @submit.prevent="handleRegister">
         <div class="form-group">
           <label>Full Name</label>
+
           <div class="input-wrapper">
             <UserRound :size="18" />
+
             <input
               v-model="fullName"
               type="text"
@@ -83,16 +77,20 @@ async function handleRegister() {
 
         <div class="form-group">
           <label>Email Address</label>
+
           <div class="input-wrapper">
             <Mail :size="18" />
+
             <input v-model="email" type="email" placeholder="Your email" autocomplete="email" />
           </div>
         </div>
 
         <div class="form-group">
           <label>Password</label>
+
           <div class="input-wrapper">
             <LockKeyhole :size="18" />
+
             <input
               v-model="password"
               type="password"
@@ -102,7 +100,9 @@ async function handleRegister() {
           </div>
         </div>
 
-        <p v-if="error" class="error-message">{{ error }}</p>
+        <p v-if="error" class="error-message">
+          {{ error }}
+        </p>
 
         <button type="submit" :disabled="loading">
           <UserPlus :size="18" />
@@ -240,5 +240,9 @@ button:disabled {
   color: #3157c8;
   font-weight: 600;
   text-decoration: none;
+}
+
+.auth-footer a:hover {
+  text-decoration: underline;
 }
 </style>

@@ -33,8 +33,12 @@ export const authService = {
   },
 
   getUser() {
-    const user = localStorage.getItem('user')
-    return user ? JSON.parse(user) : null
+    try {
+      const user = localStorage.getItem('user')
+      return user ? JSON.parse(user) : null
+    } catch {
+      return null
+    }
   },
 
   isAuthenticated() {
