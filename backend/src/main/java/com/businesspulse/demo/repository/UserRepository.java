@@ -16,4 +16,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // Check whether an email is already registered
     boolean existsByEmailIgnoreCase(String email);
 
+    long countByRoleIgnoreCase(String role);
+
 }

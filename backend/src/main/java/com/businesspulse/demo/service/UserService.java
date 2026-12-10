@@ -6,7 +6,8 @@ import com.businesspulse.demo.repository.UserRepository;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 @Service
@@ -57,4 +58,65 @@ public class UserService {
         return userRepository.findAll();
     }
 
+    public User updateUserRole(Long id, String newRole, String adminEmail) {
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "User not found"
+                ));
+
+        if (user.getEmail().equalsIgnoreCase(adminEmail)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "You cannot change your own role"
+            );
+        }
+
+        String role = newRole.toUpperCase();
+
+        if (!role.equals("ADMIN") && !role.equals("USER")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Invalid role"
+            );
+        }
+
+        if (user.getRole().equalsIgnoreCase("ADMIN")
+                && role.equals("USER")
+                && userRepository.countByRoleIgnoreCase("ADMIN") <= 1) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot demote the last administrator"
+            );
+        }
+
+        user.setRole(role);
+
+        return userRepository.save(user);
+    }
+    public void deleteUser(Long id, String adminEmail) {
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "User not found"
+                ));
+
+        if (user.getEmail().equalsIgnoreCase(adminEmail)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "You cannot delete your own account"
+            );
+        }
+
+        if (user.getRole().equalsIgnoreCase("ADMIN")
+                && userRepository.countByRoleIgnoreCase("ADMIN") <= 1) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete the last administrator"
+            );
+        }
+
+        userRepository.delete(user);
+    }
 }
