@@ -2,11 +2,13 @@
 package com.businesspulse.demo.service;
 
 import com.businesspulse.demo.repository.SalesOrderRepository;
+
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 @Service
 public class ReportsService {
@@ -38,11 +40,30 @@ public class ReportsService {
     // Orders grouped by status
     public List<Map<String, Object>> getOrdersByStatus() {
 
-        return salesOrderRepository.countOrdersByStatus()
+        Map<String, Long> statusCounts = new LinkedHashMap<>();
+
+        // Include statuses even when their count is zero
+        statusCounts.put("Pending", 0L);
+        statusCounts.put("Processing", 0L);
+        statusCounts.put("Completed", 0L);
+        statusCounts.put("Cancelled", 0L);
+
+        List<Object[]> results =
+                salesOrderRepository.countOrdersByStatus();
+
+        for (Object[] row : results) {
+
+            String status = String.valueOf(row[0]);
+            Long count = ((Number) row[1]).longValue();
+
+            statusCounts.put(status, count);
+        }
+
+        return statusCounts.entrySet()
                 .stream()
-                .map(row -> Map.<String, Object>of(
-                        "status", row[0],
-                        "count", row[1]
+                .map(entry -> Map.<String, Object>of(
+                        "status", entry.getKey(),
+                        "count", entry.getValue()
                 ))
                 .toList();
     }
@@ -61,6 +82,7 @@ public class ReportsService {
                 ))
                 .toList();
     }
+
     // Monthly order trends
     public List<Map<String, Object>> getMonthlyOrderTrends() {
 
