@@ -9,6 +9,8 @@ import {
   RefreshCw,
   Wallet,
   Activity,
+  Clock,
+  CheckCircle,
 } from 'lucide-vue-next'
 
 import api from '../services/api'
@@ -24,6 +26,10 @@ const dashboard = ref({
   totalDepartments: 0,
   departmentBreakdown: {},
   totalSalaryExpenditure: 0,
+  totalOrders: 0,
+  totalRevenue: 0,
+  pendingOrders: 0,
+  completedOrders: 0,
 })
 
 const salaryByDepartment = ref([])
@@ -66,21 +72,23 @@ async function fetchDashboard() {
       api.get('/dashboard/salary-by-department'),
     ])
 
-    dashboard.value = summaryResponse.data
+    dashboard.value = {
+      ...dashboard.value,
+      ...summaryResponse.data,
+    }
+
     salaryByDepartment.value = salaryResponse.data
 
     // Fetch recent activities only for ADMIN
     if (isAdmin.value) {
       try {
         const activityResponse = await api.get('/activity-logs')
-
         recentActivities.value = activityResponse.data.slice(0, 5)
       } catch (activityError) {
         console.error(
           'Unable to load recent activities:',
           activityError
         )
-
         recentActivities.value = []
       }
     } else {
@@ -116,49 +124,50 @@ function getActivityClass(action) {
 }
 
 // Dashboard statistics
-const stats = [
+const stats = computed(() => [
   {
     title: 'Total Employees',
-    get value() {
-      return dashboard.value.totalEmployees
-    },
+    value: dashboard.value.totalEmployees,
     icon: Users,
     color: 'blue',
-    live: true,
   },
   {
     title: 'Total Departments',
-    get value() {
-      return dashboard.value.totalDepartments
-    },
+    value: dashboard.value.totalDepartments,
     icon: Building2,
     color: 'purple',
-    live: true,
   },
   {
     title: 'Total Salary Expenditure',
-    get value() {
-      return formatCurrency(dashboard.value.totalSalaryExpenditure)
-    },
+    value: formatCurrency(dashboard.value.totalSalaryExpenditure),
     icon: Wallet,
     color: 'green',
-    live: true,
   },
   {
     title: 'Total Revenue',
-    value: 'Coming soon',
+    value: formatCurrency(dashboard.value.totalRevenue),
     icon: DollarSign,
     color: 'orange',
-    live: false,
   },
   {
     title: 'Total Orders',
-    value: 'Coming soon',
+    value: dashboard.value.totalOrders,
     icon: ShoppingCart,
     color: 'orange',
-    live: false,
   },
-]
+  {
+    title: 'Pending Orders',
+    value: dashboard.value.pendingOrders,
+    icon: Clock,
+    color: 'purple',
+  },
+  {
+    title: 'Completed Orders',
+    value: dashboard.value.completedOrders,
+    icon: CheckCircle,
+    color: 'green',
+  },
+])
 
 onMounted(fetchDashboard)
 </script>
@@ -201,7 +210,7 @@ onMounted(fetchDashboard)
 
         <div class="stat-details">
           <p>{{ stat.title }}</p>
-          <h2>{{ loading && stat.live ? '...' : stat.value }}</h2>
+          <h2>{{ loading ? '...' : stat.value }}</h2>
         </div>
       </div>
     </div>
@@ -323,10 +332,7 @@ onMounted(fetchDashboard)
           <span>Latest 5 activities</span>
         </div>
 
-        <div
-          v-if="loading"
-          class="empty-message"
-        >
+        <div v-if="loading" class="empty-message">
           Loading recent activities...
         </div>
 
@@ -338,7 +344,6 @@ onMounted(fetchDashboard)
         </div>
 
         <div v-else class="recent-activity-list">
-
           <div
             v-for="activity in recentActivities"
             :key="activity.id"
@@ -367,7 +372,6 @@ onMounted(fetchDashboard)
               {{ activity.action }}
             </span>
           </div>
-
         </div>
       </div>
 

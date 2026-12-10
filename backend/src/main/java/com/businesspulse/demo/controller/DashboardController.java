@@ -1,8 +1,11 @@
+
 package com.businesspulse.demo.controller;
 
 import com.businesspulse.demo.repository.EmployeeRepository;
+import com.businesspulse.demo.repository.SalesOrderRepository;
 
 import org.springframework.web.bind.annotation.*;
+
 import java.util.Map;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -13,9 +16,14 @@ import java.util.LinkedHashMap;
 public class DashboardController {
 
     private final EmployeeRepository employeeRepository;
+    private final SalesOrderRepository salesOrderRepository;
 
-    public DashboardController(EmployeeRepository employeeRepository) {
+    public DashboardController(
+            EmployeeRepository employeeRepository,
+            SalesOrderRepository salesOrderRepository
+    ) {
         this.employeeRepository = employeeRepository;
+        this.salesOrderRepository = salesOrderRepository;
     }
 
     @GetMapping("/summary")
@@ -33,14 +41,24 @@ public class DashboardController {
             );
         }
 
-        Double totalSalary = employeeRepository.getTotalSalaryExpenditure();
+        Double totalSalary =
+                employeeRepository.getTotalSalaryExpenditure();
 
         Map<String, Object> response = new LinkedHashMap<>();
 
+        // Employee statistics
         response.put("totalEmployees", employeeRepository.count());
         response.put("totalDepartments", departmentBreakdown.size());
         response.put("departmentBreakdown", departmentBreakdown);
         response.put("totalSalaryExpenditure", totalSalary);
+
+        // Order statistics
+        response.put("totalOrders", salesOrderRepository.count());
+        response.put("totalRevenue", salesOrderRepository.getTotalOrderValue());
+        response.put("pendingOrders",
+                salesOrderRepository.countByStatusIgnoreCase("Pending"));
+        response.put("completedOrders",
+                salesOrderRepository.countByStatusIgnoreCase("Completed"));
 
         return response;
     }
