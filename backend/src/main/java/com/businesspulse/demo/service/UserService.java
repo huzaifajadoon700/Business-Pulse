@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
 
 @Service
@@ -15,13 +16,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ActivityLogService activityLogService;
 
     public UserService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            ActivityLogService activityLogService) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.activityLogService = activityLogService;
     }
 
     // Register a new user
@@ -58,11 +62,13 @@ public class UserService {
         return userRepository.findAll();
     }
 
+    // Update user role
     public User updateUserRole(Long id, String newRole, String adminEmail) {
 
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "User not found"
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
                 ));
 
         if (user.getEmail().equalsIgnoreCase(adminEmail)) {
@@ -76,7 +82,8 @@ public class UserService {
 
         if (!role.equals("ADMIN") && !role.equals("USER")) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Invalid role"
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid role"
             );
         }
 
@@ -90,15 +97,35 @@ public class UserService {
             );
         }
 
+        String previousRole = user.getRole();
+
         user.setRole(role);
 
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+
+        // Record role change only when the role actually changes
+        if (!previousRole.equalsIgnoreCase(role)) {
+            activityLogService.logActivity(
+                    adminEmail,
+                    "UPDATE_ROLE",
+                    "USER",
+                    savedUser.getId(),
+                    "Changed role of " + savedUser.getEmail()
+                            + " from " + previousRole
+                            + " to " + role
+            );
+        }
+
+        return savedUser;
     }
+
+    // Delete user
     public void deleteUser(Long id, String adminEmail) {
 
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "User not found"
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
                 ));
 
         if (user.getEmail().equalsIgnoreCase(adminEmail)) {
@@ -116,6 +143,15 @@ public class UserService {
                     "Cannot delete the last administrator"
             );
         }
+
+        // Record deletion before removing the user
+        activityLogService.logActivity(
+                adminEmail,
+                "DELETE",
+                "USER",
+                user.getId(),
+                "Deleted user: " + user.getEmail()
+        );
 
         userRepository.delete(user);
     }
