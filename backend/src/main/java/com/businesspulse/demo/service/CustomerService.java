@@ -6,6 +6,8 @@ import com.businesspulse.demo.repository.CustomerRepository;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
 
 import org.springframework.stereotype.Service;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 
@@ -13,9 +15,26 @@ import java.util.List;
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final ActivityLogService activityLogService;
 
-    public CustomerService(CustomerRepository customerRepository) {
+    public CustomerService(
+            CustomerRepository customerRepository,
+            ActivityLogService activityLogService) {
+
         this.customerRepository = customerRepository;
+        this.activityLogService = activityLogService;
+    }
+
+    // Get authenticated user's email
+    private String getCurrentUserEmail() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication != null && authentication.isAuthenticated()) {
+            return authentication.getName();
+        }
+
+        return "SYSTEM";
     }
 
     // Get all customers
@@ -27,7 +46,8 @@ public class CustomerService {
     public Customer getCustomerById(Long id) {
         return customerRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Customer not found with ID: " + id));
+                        new ResourceNotFoundException(
+                                "Customer not found with ID: " + id));
     }
 
     // Create customer
@@ -37,7 +57,17 @@ public class CustomerService {
             throw new IllegalArgumentException("Customer email already exists");
         }
 
-        return customerRepository.save(customer);
+        Customer savedCustomer = customerRepository.save(customer);
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "CREATE",
+                "CUSTOMER",
+                savedCustomer.getId(),
+                "Created customer: " + savedCustomer.getName()
+        );
+
+        return savedCustomer;
     }
 
     // Update customer
@@ -56,12 +86,32 @@ public class CustomerService {
         existingCustomer.setCompany(updatedCustomer.getCompany());
         existingCustomer.setAddress(updatedCustomer.getAddress());
 
-        return customerRepository.save(existingCustomer);
+        Customer savedCustomer = customerRepository.save(existingCustomer);
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "UPDATE",
+                "CUSTOMER",
+                savedCustomer.getId(),
+                "Updated customer: " + savedCustomer.getName()
+        );
+
+        return savedCustomer;
     }
 
     // Delete customer
     public void deleteCustomer(Long id) {
+
         Customer customer = getCustomerById(id);
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "DELETE",
+                "CUSTOMER",
+                customer.getId(),
+                "Deleted customer: " + customer.getName()
+        );
+
         customerRepository.delete(customer);
     }
 }
