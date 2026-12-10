@@ -4,8 +4,7 @@ import AppLayout from '../layouts/AppLayout.vue'
 import DashboardView from '../views/DashboardView.vue'
 import EmployeesView from '../views/EmployeesView.vue'
 
-import { requireAuth, guestOnly } from './authGuard'
-
+import { requireAuth, guestOnly, requireAdmin } from './authGuard'
 const DepartmentsView = () => import('../views/DepartmentsView.vue')
 
 const PlaceholderView = {
@@ -86,7 +85,8 @@ const router = createRouter({
         {
           path: 'users',
           name: 'users',
-          component: () => import('../views/UsersView.vue')
+          component: () => import('../views/UsersView.vue'),
+          beforeEnter: requireAdmin
         },
       ],
     },

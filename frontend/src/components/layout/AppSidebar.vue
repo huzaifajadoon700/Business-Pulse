@@ -13,9 +13,11 @@ import {
 import { useRoute } from 'vue-router'
 import { computed } from 'vue'
 import { useAuth } from '../../stores/auth'
+
 const route = useRoute()
 const { user } = useAuth()
 
+// All navigation items
 const menuItems = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
   { name: 'Employees', path: '/employees', icon: Users },
@@ -23,13 +25,21 @@ const menuItems = [
   { name: 'Customers', path: '/customers', icon: UserRound },
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
-  {
-    name: 'Users',
-    path: '/users',
-    icon: Users,
-  },
+  { name: 'Users', path: '/users', icon: Users },
 ]
 
+// Show Users menu only to ADMIN
+const visibleMenuItems = computed(() => {
+  return menuItems.filter((item) => {
+    if (item.path === '/users') {
+      return user.value?.role?.toUpperCase() === 'ADMIN'
+    }
+
+    return true
+  })
+})
+
+// Get logged-in user's initials
 const userInitials = computed(() => {
   const name = user.value?.fullName || 'BusinessPulse'
 
@@ -41,6 +51,7 @@ const userInitials = computed(() => {
     .join('')
 })
 
+// Get logged-in user's role
 const userRole = computed(() => {
   return user.value?.role || 'USER'
 })
@@ -48,6 +59,7 @@ const userRole = computed(() => {
 
 <template>
   <aside class="sidebar">
+    <!-- Brand -->
     <div class="brand">
       <div class="brand-icon">
         <Activity :size="23" />
@@ -56,11 +68,12 @@ const userRole = computed(() => {
       <span>BusinessPulse</span>
     </div>
 
+    <!-- Main Navigation -->
     <div class="menu-heading">WORKSPACE</div>
 
     <nav class="navigation">
       <RouterLink
-        v-for="item in menuItems"
+        v-for="item in visibleMenuItems"
         :key="item.path"
         :to="item.path"
         class="nav-link"
@@ -71,6 +84,7 @@ const userRole = computed(() => {
       </RouterLink>
     </nav>
 
+    <!-- Bottom Section -->
     <div class="sidebar-bottom">
       <div class="menu-heading">PREFERENCES</div>
 
@@ -79,6 +93,7 @@ const userRole = computed(() => {
         <span>Settings</span>
       </RouterLink>
 
+      <!-- Logged-in User -->
       <div class="workspace-card">
         <div class="workspace-avatar">
           {{ userInitials }}
@@ -89,7 +104,7 @@ const userRole = computed(() => {
             {{ user?.fullName || 'BusinessPulse User' }}
           </strong>
 
-          <small> {{ userRole }} Account </small>
+          <small>{{ userRole }} Account</small>
         </div>
       </div>
     </div>
