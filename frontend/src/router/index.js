@@ -5,6 +5,7 @@ import DashboardView from '../views/DashboardView.vue'
 import EmployeesView from '../views/EmployeesView.vue'
 
 import { requireAuth, guestOnly, requireAdmin } from './authGuard'
+import ActivityLogsView from '../views/ActivityLogsView.vue'
 const DepartmentsView = () => import('../views/DepartmentsView.vue')
 
 const PlaceholderView = {
@@ -86,7 +87,13 @@ const router = createRouter({
           path: 'users',
           name: 'users',
           component: () => import('../views/UsersView.vue'),
-          beforeEnter: requireAdmin
+          beforeEnter: requireAdmin,
+        },
+        {
+          path: 'activity-logs',
+          name: 'ActivityLogs',
+          component: ActivityLogsView,
+          beforeEnter: requireAdmin,
         },
       ],
     },

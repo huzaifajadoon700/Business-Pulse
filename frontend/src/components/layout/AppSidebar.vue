@@ -25,14 +25,18 @@ const menuItems = [
   { name: 'Customers', path: '/customers', icon: UserRound },
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
-  { name: 'Users', path: '/users', icon: Users },
+{ name: 'Users', path: '/users', icon: Users, adminOnly: true },
+  {
+    name: 'Activity Logs',
+    path: '/activity-logs',
+    icon: Activity,
+    adminOnly: true,
+  },
 ]
-
-// Show Users menu only to ADMIN
 const visibleMenuItems = computed(() => {
   return menuItems.filter((item) => {
-    if (item.path === '/users') {
-      return user.value?.role?.toUpperCase() === 'ADMIN'
+    if (item.adminOnly) {
+      return user.value?.role === 'ADMIN'
     }
 
     return true
