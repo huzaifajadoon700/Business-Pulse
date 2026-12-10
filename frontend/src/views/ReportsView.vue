@@ -1,6 +1,6 @@
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import {
   Bar,
   Doughnut
@@ -22,7 +22,11 @@ import {
   ShoppingCart,
   DollarSign,
   TrendingUp,
-  RefreshCw
+  RefreshCw,
+  Clock,
+  CheckCircle,
+  XCircle,
+  LoaderCircle
 } from 'lucide-vue-next'
 
 import api from '../services/api'
@@ -50,6 +54,55 @@ const monthlyOrders = ref([])
 const ordersByStatus = ref([])
 const topCustomers = ref([])
 
+const statusColors = {
+  Pending: '#f59e0b',
+  Processing: '#6366f1',
+  Completed: '#22c55e',
+  Cancelled: '#ef4444'
+}
+
+const totalStatusOrders = computed(() => {
+  return ordersByStatus.value.reduce(
+    (total, item) => total + Number(item.count || 0),
+    0
+  )
+})
+
+const statusCards = computed(() => {
+  const counts = {}
+
+  ordersByStatus.value.forEach(item => {
+    counts[item.status.toLowerCase()] = Number(item.count) || 0
+  })
+
+  return [
+    {
+      title: 'Pending',
+      value: counts.pending || 0,
+      icon: Clock,
+      color: 'orange'
+    },
+    {
+      title: 'Processing',
+      value: counts.processing || 0,
+      icon: LoaderCircle,
+      color: 'purple'
+    },
+    {
+      title: 'Completed',
+      value: counts.completed || 0,
+      icon: CheckCircle,
+      color: 'green'
+    },
+    {
+      title: 'Cancelled',
+      value: counts.cancelled || 0,
+      icon: XCircle,
+      color: 'red'
+    }
+  ]
+})
+
 const monthlyChartData = ref({
   labels: [],
   datasets: [
@@ -62,22 +115,18 @@ const monthlyChartData = ref({
   ]
 })
 
-const statusChartData = ref({
-  labels: [],
+const statusChartData = computed(() => ({
+  labels: ordersByStatus.value.map(item => item.status),
   datasets: [
     {
-      data: [],
-      backgroundColor: [
-        '#6366f1',
-        '#22c55e',
-        '#f59e0b',
-        '#ef4444',
-        '#06b6d4'
-      ],
+      data: ordersByStatus.value.map(item => Number(item.count)),
+      backgroundColor: ordersByStatus.value.map(
+        item => statusColors[item.status] || '#94a3b8'
+      ),
       borderWidth: 0
     }
   ]
-})
+}))
 
 const monthlyChartOptions = {
   responsive: true,
@@ -103,6 +152,19 @@ const statusChartOptions = {
   plugins: {
     legend: {
       position: 'bottom'
+    },
+    tooltip: {
+      callbacks: {
+        label(context) {
+          const value = context.raw || 0
+          const total = totalStatusOrders.value
+          const percentage = total
+            ? ((value / total) * 100).toFixed(1)
+            : 0
+
+          return `${context.label}: ${value} (${percentage}%)`
+        }
+      }
     }
   }
 }
@@ -145,23 +207,6 @@ async function fetchReports() {
           backgroundColor: '#6366f1',
           borderRadius: 6,
           data: monthlyOrders.value.map(item => Number(item.total))
-        }
-      ]
-    }
-
-    statusChartData.value = {
-      labels: ordersByStatus.value.map(item => item.status),
-      datasets: [
-        {
-          data: ordersByStatus.value.map(item => Number(item.count)),
-          backgroundColor: [
-            '#6366f1',
-            '#22c55e',
-            '#f59e0b',
-            '#ef4444',
-            '#06b6d4'
-          ],
-          borderWidth: 0
         }
       ]
     }
@@ -252,6 +297,40 @@ onMounted(fetchReports)
           </div>
         </div>
 
+      </div>
+
+      <!-- Order Status Summary -->
+      <div class="status-section">
+        <div class="section-heading">
+          <div>
+            <h3>Order Status Overview</h3>
+            <p>Current distribution of your orders</p>
+          </div>
+
+          <div class="total-orders">
+            <span>Total</span>
+            <strong>{{ totalStatusOrders }}</strong>
+          </div>
+        </div>
+
+        <div class="status-grid">
+
+          <div
+            v-for="status in statusCards"
+            :key="status.title"
+            class="status-card"
+          >
+            <div class="status-icon" :class="status.color">
+              <component :is="status.icon" :size="21" />
+            </div>
+
+            <div>
+              <p>{{ status.title }} Orders</p>
+              <h2>{{ status.value }}</h2>
+            </div>
+          </div>
+
+        </div>
       </div>
 
       <!-- Charts -->
@@ -372,7 +451,8 @@ onMounted(fetchReports)
 }
 
 .page-header p,
-.card-header p {
+.card-header p,
+.section-heading p {
   color: #64748b;
   font-size: 14px;
   margin: 0;
@@ -403,7 +483,8 @@ onMounted(fetchReports)
   margin-bottom: 24px;
 }
 
-.stat-card {
+.stat-card,
+.status-card {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -414,7 +495,8 @@ onMounted(fetchReports)
   min-width: 0;
 }
 
-.stat-icon {
+.stat-icon,
+.status-icon {
   width: 48px;
   height: 48px;
   display: flex;
@@ -444,17 +526,83 @@ onMounted(fetchReports)
   background: #fef3c7;
 }
 
-.stat-card p {
+.red {
+  color: #dc2626;
+  background: #fee2e2;
+}
+
+.stat-card p,
+.status-card p {
   color: #64748b;
   font-size: 13px;
   margin: 0 0 8px;
 }
 
-.stat-card h2 {
+.stat-card h2,
+.status-card h2 {
   font-size: 21px;
   margin: 0;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+/* Order Status Overview */
+.status-section {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 24px;
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.section-heading h3 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+
+.total-orders {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #eef2ff;
+  color: #4338ca;
+  padding: 8px 18px;
+  border-radius: 9px;
+}
+
+.total-orders span {
+  font-size: 11px;
+}
+
+.total-orders strong {
+  font-size: 20px;
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.status-card {
+  padding: 16px;
+  background: #fafbff;
+}
+
+.status-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.status-card p {
+  font-size: 12px;
 }
 
 .charts-grid {
@@ -549,7 +697,8 @@ td {
 }
 
 @media (max-width: 1100px) {
-  .stats-grid {
+  .stats-grid,
+  .status-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -570,7 +719,8 @@ td {
     padding: 14px;
   }
 
-  .stats-grid {
+  .stats-grid,
+  .status-grid {
     grid-template-columns: 1fr;
   }
 }
