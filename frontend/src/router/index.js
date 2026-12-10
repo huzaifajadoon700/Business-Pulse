@@ -3,13 +3,18 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppLayout from '../layouts/AppLayout.vue'
 import DashboardView from '../views/DashboardView.vue'
 import EmployeesView from '../views/EmployeesView.vue'
-import DepartmentsView from '../views/DepartmentsView.vue'
+
+import { requireAuth, guestOnly } from './authGuard'
+
+const DepartmentsView = () => import('../views/DepartmentsView.vue')
+
 const PlaceholderView = {
   template: `
         <div style="padding: 10px 0">
             <h1 style="color: #0f172a; font-size: 25px">
                 {{ $route.meta.title }}
             </h1>
+
             <p style="color: #64748b; margin-top: 10px">
                 This module is coming soon.
             </p>
@@ -21,9 +26,26 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
 
   routes: [
+    // Public authentication routes
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('../views/LoginView.vue'),
+      beforeEnter: guestOnly,
+    },
+    {
+      path: '/register',
+      name: 'register',
+      component: () => import('../views/RegisterView.vue'),
+      beforeEnter: guestOnly,
+    },
+
+    // Protected dashboard routes
     {
       path: '/',
       component: AppLayout,
+      beforeEnter: requireAuth,
+
       children: [
         {
           path: '',
@@ -35,8 +57,11 @@ const router = createRouter({
           name: 'employees',
           component: EmployeesView,
         },
-        { path: 'departments', name: 'departments', component: DepartmentsView },
-
+        {
+          path: 'departments',
+          name: 'departments',
+          component: DepartmentsView,
+        },
         {
           path: 'customers',
           name: 'customers',
@@ -54,10 +79,17 @@ const router = createRouter({
         },
         {
           path: 'settings',
+          name: 'settings',
           component: PlaceholderView,
           meta: { title: 'Settings' },
         },
       ],
+    },
+
+    // Redirect unknown routes
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/',
     },
   ],
 })
