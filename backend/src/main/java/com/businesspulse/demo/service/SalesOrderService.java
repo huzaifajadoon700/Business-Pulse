@@ -8,6 +8,8 @@ import com.businesspulse.demo.repository.CustomerRepository;
 import com.businesspulse.demo.repository.SalesOrderRepository;
 
 import org.springframework.stereotype.Service;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 
@@ -16,12 +18,28 @@ public class SalesOrderService {
 
     private final SalesOrderRepository salesOrderRepository;
     private final CustomerRepository customerRepository;
+    private final ActivityLogService activityLogService;
 
     public SalesOrderService(
             SalesOrderRepository salesOrderRepository,
-            CustomerRepository customerRepository) {
+            CustomerRepository customerRepository,
+            ActivityLogService activityLogService) {
+
         this.salesOrderRepository = salesOrderRepository;
         this.customerRepository = customerRepository;
+        this.activityLogService = activityLogService;
+    }
+
+    // Get authenticated user's email
+    private String getCurrentUserEmail() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication != null && authentication.isAuthenticated()) {
+            return authentication.getName();
+        }
+
+        return "SYSTEM";
     }
 
     // Get all orders
@@ -60,7 +78,18 @@ public class SalesOrderService {
 
         order.setCustomer(customer);
 
-        return salesOrderRepository.save(order);
+        SalesOrder savedOrder = salesOrderRepository.save(order);
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "CREATE",
+                "ORDER",
+                savedOrder.getId(),
+                "Created order #" + savedOrder.getId()
+                        + " for customer: " + customer.getName()
+        );
+
+        return savedOrder;
     }
 
     // Update order
@@ -81,13 +110,32 @@ public class SalesOrderService {
         existingOrder.setStatus(updatedOrder.getStatus());
         existingOrder.setNotes(updatedOrder.getNotes());
 
-        return salesOrderRepository.save(existingOrder);
+        SalesOrder savedOrder = salesOrderRepository.save(existingOrder);
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "UPDATE",
+                "ORDER",
+                savedOrder.getId(),
+                "Updated order #" + savedOrder.getId()
+                        + " for customer: " + customer.getName()
+        );
+
+        return savedOrder;
     }
 
     // Delete order
     public void deleteOrder(Long id) {
 
         SalesOrder order = getOrderById(id);
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "DELETE",
+                "ORDER",
+                order.getId(),
+                "Deleted order #" + order.getId()
+        );
 
         salesOrderRepository.delete(order);
     }
