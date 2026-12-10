@@ -8,10 +8,18 @@ import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Set;
 
 @Entity
 @Table(name = "orders")
 public class SalesOrder {
+
+    private static final Set<String> ALLOWED_STATUSES = Set.of(
+            "Pending",
+            "Processing",
+            "Completed",
+            "Cancelled"
+    );
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -31,6 +39,7 @@ public class SalesOrder {
     private BigDecimal totalAmount;
 
     @NotBlank(message = "Order status is required")
+    @Column(nullable = false)
     private String status;
 
     @Column(length = 1000)
@@ -47,10 +56,31 @@ public class SalesOrder {
 
         if (status == null || status.isBlank()) {
             status = "Pending";
+        } else {
+            status = normalizeStatus(status);
         }
     }
 
-    // Getters and Setters
+    @PreUpdate
+    public void onUpdate() {
+        if (status != null && !status.isBlank()) {
+            status = normalizeStatus(status);
+        }
+    }
+
+    private String normalizeStatus(String status) {
+        String normalized = status.trim();
+
+        for (String allowedStatus : ALLOWED_STATUSES) {
+            if (allowedStatus.equalsIgnoreCase(normalized)) {
+                return allowedStatus;
+            }
+        }
+
+        throw new IllegalArgumentException(
+                "Invalid order status. Allowed statuses: Pending, Processing, Completed, Cancelled"
+        );
+    }
 
     public Long getId() {
         return id;
