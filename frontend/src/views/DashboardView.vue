@@ -8,9 +8,13 @@ import {
   ShoppingCart,
   RefreshCw,
   Wallet,
+  Activity,
 } from 'lucide-vue-next'
 
 import api from '../services/api'
+import { useAuth } from '../stores/auth'
+
+const { user } = useAuth()
 
 const loading = ref(false)
 const error = ref('')
@@ -23,6 +27,9 @@ const dashboard = ref({
 })
 
 const salaryByDepartment = ref([])
+const recentActivities = ref([])
+
+const isAdmin = computed(() => user.value?.role === 'ADMIN')
 
 const formatCurrency = (amount) => {
   return new Intl.NumberFormat('en-PK', {
@@ -35,7 +42,9 @@ const formatCurrency = (amount) => {
 const maxDepartmentSalary = computed(() => {
   return Math.max(
     0,
-    ...salaryByDepartment.value.map(item => Number(item.totalSalary) || 0)
+    ...salaryByDepartment.value.map(
+      item => Number(item.totalSalary) || 0
+    )
   )
 })
 
@@ -46,6 +55,7 @@ const maxDepartmentEmployees = computed(() => {
   )
 })
 
+// Fetch dashboard data
 async function fetchDashboard() {
   loading.value = true
   error.value = ''
@@ -58,6 +68,25 @@ async function fetchDashboard() {
 
     dashboard.value = summaryResponse.data
     salaryByDepartment.value = salaryResponse.data
+
+    // Fetch recent activities only for ADMIN
+    if (isAdmin.value) {
+      try {
+        const activityResponse = await api.get('/activity-logs')
+
+        recentActivities.value = activityResponse.data.slice(0, 5)
+      } catch (activityError) {
+        console.error(
+          'Unable to load recent activities:',
+          activityError
+        )
+
+        recentActivities.value = []
+      }
+    } else {
+      recentActivities.value = []
+    }
+
   } catch (err) {
     console.error(err)
     error.value = 'Unable to load dashboard statistics.'
@@ -66,6 +95,27 @@ async function fetchDashboard() {
   }
 }
 
+// Format activity date
+function formatActivityDate(date) {
+  if (!date) return 'N/A'
+
+  return new Date(date).toLocaleString('en-PK', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+}
+
+// Activity badge styling
+function getActivityClass(action) {
+  if (action === 'CREATE') return 'activity-create'
+  if (action === 'DELETE') return 'activity-delete'
+  if (action === 'CHANGE_PASSWORD') return 'activity-password'
+  if (action === 'UPDATE_ROLE') return 'activity-role'
+
+  return 'activity-update'
+}
+
+// Dashboard statistics
 const stats = [
   {
     title: 'Total Employees',
@@ -115,25 +165,36 @@ onMounted(fetchDashboard)
 
 <template>
   <div class="dashboard-page">
+
+    <!-- Page Heading -->
     <div class="page-heading">
       <div>
         <h1>Dashboard Overview</h1>
         <p>Welcome back! Here's what's happening in your business.</p>
       </div>
 
-      <button class="refresh-btn" @click="fetchDashboard" :disabled="loading">
+      <button
+        class="refresh-btn"
+        @click="fetchDashboard"
+        :disabled="loading"
+      >
         <RefreshCw :size="16" />
         {{ loading ? 'Refreshing...' : 'Refresh' }}
       </button>
     </div>
 
+    <!-- Error Message -->
     <div v-if="error" class="error-message">
       {{ error }}
     </div>
 
     <!-- Statistics Cards -->
     <div class="stats-grid">
-      <div v-for="stat in stats" :key="stat.title" class="stat-card">
+      <div
+        v-for="stat in stats"
+        :key="stat.title"
+        class="stat-card"
+      >
         <div class="stat-icon" :class="stat.color">
           <component :is="stat.icon" :size="22" />
         </div>
@@ -242,6 +303,7 @@ onMounted(fetchDashboard)
 
         <div class="welcome-content">
           <h2>Your business at a glance.</h2>
+
           <p>
             Manage employees, departments, customers and orders from one
             central dashboard.
@@ -250,6 +312,62 @@ onMounted(fetchDashboard)
           <div class="welcome-icon">
             <Building2 :size="40" />
           </div>
+        </div>
+      </div>
+
+      <!-- Recent Activities - ADMIN Only -->
+      <div v-if="isAdmin" class="content-card recent-activities-card">
+
+        <div class="card-heading">
+          <h3>Recent Activities</h3>
+          <span>Latest 5 activities</span>
+        </div>
+
+        <div
+          v-if="loading"
+          class="empty-message"
+        >
+          Loading recent activities...
+        </div>
+
+        <div
+          v-else-if="recentActivities.length === 0"
+          class="empty-message"
+        >
+          No recent activities available.
+        </div>
+
+        <div v-else class="recent-activity-list">
+
+          <div
+            v-for="activity in recentActivities"
+            :key="activity.id"
+            class="recent-activity-item"
+          >
+            <div class="activity-icon">
+              <Activity :size="18" />
+            </div>
+
+            <div class="activity-details">
+              <strong>{{ activity.performedBy }}</strong>
+
+              <p>{{ activity.description }}</p>
+
+              <small>
+                {{ activity.entityType }}
+                ·
+                {{ formatActivityDate(activity.createdAt) }}
+              </small>
+            </div>
+
+            <span
+              class="activity-badge"
+              :class="getActivityClass(activity.action)"
+            >
+              {{ activity.action }}
+            </span>
+          </div>
+
         </div>
       </div>
 
@@ -466,6 +584,93 @@ onMounted(fetchDashboard)
   font-size: 13px;
 }
 
+/* Recent Activities */
+.recent-activities-card {
+  grid-column: 1 / -1;
+}
+
+.recent-activity-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.recent-activity-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 0;
+  border-bottom: 1px solid #e9edf4;
+}
+
+.recent-activity-item:last-child {
+  border-bottom: none;
+}
+
+.activity-icon {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #edf2ff;
+  color: #315ee7;
+}
+
+.activity-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-details strong {
+  font-size: 13px;
+}
+
+.activity-details p {
+  margin: 5px 0;
+  font-size: 12px;
+  color: #475569;
+  overflow-wrap: anywhere;
+}
+
+.activity-details small {
+  font-size: 11px;
+  color: #8993a5;
+}
+
+.activity-badge {
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.activity-create {
+  background: #eaf8ef;
+  color: #269b58;
+}
+
+.activity-update {
+  background: #edf2ff;
+  color: #315ee7;
+}
+
+.activity-delete {
+  background: #fff1f1;
+  color: #c03939;
+}
+
+.activity-password {
+  background: #fff3e8;
+  color: #df8735;
+}
+
+.activity-role {
+  background: #f3edff;
+  color: #8055cc;
+}
+
 .error-message {
   background: #fff1f1;
   color: #c03939;
@@ -479,12 +684,19 @@ onMounted(fetchDashboard)
     grid-template-columns: 1fr;
   }
 
-  .welcome-card {
+  .welcome-card,
+  .recent-activities-card {
     grid-column: auto;
   }
 
   .page-heading {
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 600px) {
+  .recent-activity-item {
+    flex-wrap: wrap;
   }
 }
 </style>
