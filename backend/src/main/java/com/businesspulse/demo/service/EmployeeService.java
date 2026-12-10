@@ -1,3 +1,4 @@
+
 package com.businesspulse.demo.service;
 
 import com.businesspulse.demo.entity.Employee;
@@ -7,6 +8,9 @@ import com.businesspulse.demo.repository.DepartmentRepository;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
 
 import org.springframework.stereotype.Service;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+
 import java.util.List;
 
 @Service
@@ -14,17 +18,33 @@ public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
+    private final ActivityLogService activityLogService;
 
     public EmployeeService(
             EmployeeRepository employeeRepository,
-            DepartmentRepository departmentRepository) {
+            DepartmentRepository departmentRepository,
+            ActivityLogService activityLogService) {
+
         this.employeeRepository = employeeRepository;
         this.departmentRepository = departmentRepository;
+        this.activityLogService = activityLogService;
     }
 
     // Get all employees
     public List<Employee> getAllEmployees() {
         return employeeRepository.findAll();
+    }
+
+    // Get authenticated user's email
+    private String getCurrentUserEmail() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication != null && authentication.isAuthenticated()) {
+            return authentication.getName();
+        }
+
+        return "SYSTEM";
     }
 
     // Add employee
@@ -38,7 +58,17 @@ public class EmployeeService {
 
         employee.setDepartmentEntity(department);
 
-        return employeeRepository.save(employee);
+        Employee savedEmployee = employeeRepository.save(employee);
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "CREATE",
+                "EMPLOYEE",
+                savedEmployee.getId(),
+                "Created employee: " + savedEmployee.getName()
+        );
+
+        return savedEmployee;
     }
 
     // Get employee by ID
@@ -68,12 +98,32 @@ public class EmployeeService {
         employee.setSalary(updatedEmployee.getSalary());
         employee.setJoiningDate(updatedEmployee.getJoiningDate());
 
-        return employeeRepository.save(employee);
+        Employee savedEmployee = employeeRepository.save(employee);
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "UPDATE",
+                "EMPLOYEE",
+                savedEmployee.getId(),
+                "Updated employee: " + savedEmployee.getName()
+        );
+
+        return savedEmployee;
     }
 
     // Delete employee
     public void deleteEmployee(Long id) {
+
         Employee employee = getEmployeeById(id);
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "DELETE",
+                "EMPLOYEE",
+                employee.getId(),
+                "Deleted employee: " + employee.getName()
+        );
+
         employeeRepository.delete(employee);
     }
 }
