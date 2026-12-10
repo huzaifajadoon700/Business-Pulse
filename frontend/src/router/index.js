@@ -79,7 +79,7 @@ const router = createRouter({
         {
           path: 'settings',
           name: 'settings',
-          component: PlaceholderView,
+          component: () => import('../views/SettingsView.vue'),
           meta: { title: 'Settings' },
         },
         {
