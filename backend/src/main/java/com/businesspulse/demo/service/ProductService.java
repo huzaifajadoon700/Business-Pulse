@@ -2,23 +2,27 @@
 package com.businesspulse.demo.service;
 
 import com.businesspulse.demo.entity.Product;
+import com.businesspulse.demo.entity.ProductCategory;
+import com.businesspulse.demo.repository.ProductCategoryRepository;
 import com.businesspulse.demo.repository.ProductRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 @Service
-@Transactional
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final ProductCategoryRepository categoryRepository;
 
-    public ProductService(ProductRepository productRepository) {
+    public ProductService(
+            ProductRepository productRepository,
+            ProductCategoryRepository categoryRepository) {
         this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     public List<Product> getAllProducts() {
@@ -47,12 +51,18 @@ public class ProductService {
 
     public Product createProduct(Product product) {
 
-        if (productRepository.existsBySkuIgnoreCase(product.getSku())) {
+        String sku = product.getSku().trim();
+
+        if (productRepository.existsBySkuIgnoreCase(sku)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "A product with this SKU already exists"
+                    "Product SKU already exists"
             );
         }
+
+        product.setName(product.getName().trim());
+        product.setSku(sku);
+        product.setCategory(resolveCategory(product.getCategory()));
 
         return productRepository.save(product);
     }
@@ -61,19 +71,19 @@ public class ProductService {
 
         Product existingProduct = getProductById(id);
 
-        if (productRepository.existsBySkuIgnoreCaseAndIdNot(
-                updatedProduct.getSku(), id)) {
+        String sku = updatedProduct.getSku().trim();
 
+        if (productRepository.existsBySkuIgnoreCaseAndIdNot(sku, id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Another product already uses this SKU"
+                    "Product SKU already exists"
             );
         }
 
-        existingProduct.setName(updatedProduct.getName());
-        existingProduct.setSku(updatedProduct.getSku());
+        existingProduct.setName(updatedProduct.getName().trim());
+        existingProduct.setSku(sku);
         existingProduct.setDescription(updatedProduct.getDescription());
-        existingProduct.setCategory(updatedProduct.getCategory());
+        existingProduct.setCategory(resolveCategory(updatedProduct.getCategory()));
         existingProduct.setPrice(updatedProduct.getPrice());
         existingProduct.setStockQuantity(updatedProduct.getStockQuantity());
         existingProduct.setLowStockThreshold(updatedProduct.getLowStockThreshold());
@@ -91,16 +101,44 @@ public class ProductService {
         return productRepository.findByNameContainingIgnoreCase(name);
     }
 
-    public List<Product> getProductsByCategory(String category) {
-        return productRepository.findByCategoryIgnoreCase(category);
+    public List<Product> getProductsByCategory(Long categoryId) {
+
+        if (!categoryRepository.existsById(categoryId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Product category not found"
+            );
+        }
+
+        return productRepository.findByCategoryId(categoryId);
     }
 
     public List<Product> getLowStockProducts() {
-        return productRepository.findAll()
-                .stream()
-                .filter(product ->
-                        product.getStockQuantity() <= product.getLowStockThreshold()
-                )
-                .toList();
+        return productRepository.findLowStockProducts();
+    }
+
+    private ProductCategory resolveCategory(ProductCategory category) {
+
+        if (category == null || category.getId() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Product category is required"
+            );
+        }
+
+        ProductCategory existingCategory = categoryRepository.findById(category.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Product category not found"
+                ));
+
+        if (!existingCategory.getActive()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot assign an inactive category to a product"
+            );
+        }
+
+        return existingCategory;
     }
 }

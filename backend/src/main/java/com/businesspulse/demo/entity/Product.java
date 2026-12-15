@@ -35,9 +35,10 @@ public class Product {
     @Column(length = 1000)
     private String description;
 
-    @NotBlank(message = "Category is required")
-    @Column(nullable = false)
-    private String category;
+    @NotNull(message = "Category is required")
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "category_id")
+    private ProductCategory category;
 
     @NotNull(message = "Price is required")
     @DecimalMin(value = "0.01", message = "Price must be greater than zero")
@@ -110,11 +111,11 @@ public class Product {
         this.description = description;
     }
 
-    public String getCategory() {
+    public ProductCategory getCategory() {
         return category;
     }
 
-    public void setCategory(String category) {
+    public void setCategory(ProductCategory category) {
         this.category = category;
     }
 

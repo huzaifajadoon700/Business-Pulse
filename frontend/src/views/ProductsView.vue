@@ -1,4 +1,3 @@
-
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import {
@@ -14,7 +13,9 @@ import {
 } from 'lucide-vue-next'
 
 import productService from '../services/productService'
-
+import productCategoryService from '../services/productCategoryService'
+const categories = ref([])
+const categoriesLoading = ref(false)
 const products = ref([])
 const loading = ref(false)
 const saving = ref(false)
@@ -23,11 +24,24 @@ const searchQuery = ref('')
 const showForm = ref(false)
 const editingId = ref(null)
 
+const fetchCategories = async () => {
+  categoriesLoading.value = true
+
+  try {
+    const response = await productCategoryService.getActive()
+    categories.value = response.data
+  } catch (error) {
+    console.error('Failed to load categories:', error)
+  } finally {
+    categoriesLoading.value = false
+  }
+}
+
 const emptyForm = () => ({
   name: '',
   sku: '',
   description: '',
-  category: '',
+  categoryId: '',
   price: '',
   stockQuantity: 0,
   lowStockThreshold: 5,
@@ -41,30 +55,25 @@ const filteredProducts = computed(() => {
 
   if (!query) return products.value
 
-  return products.value.filter(product =>
-    product.name?.toLowerCase().includes(query) ||
-    product.sku?.toLowerCase().includes(query) ||
-    product.category?.toLowerCase().includes(query)
+  return products.value.filter(
+    (product) =>
+      product.name?.toLowerCase().includes(query) ||
+      product.sku?.toLowerCase().includes(query) ||
+      product.category?.name?.toLowerCase().includes(query),
   )
 })
 
 const totalProducts = computed(() => products.value.length)
 
-const activeProducts = computed(() =>
-  products.value.filter(product => product.active).length
-)
+const activeProducts = computed(() => products.value.filter((product) => product.active).length)
 
-const lowStockProducts = computed(() =>
-  products.value.filter(product =>
-    product.stockQuantity <= product.lowStockThreshold
-  ).length
+const lowStockProducts = computed(
+  () =>
+    products.value.filter((product) => product.stockQuantity <= product.lowStockThreshold).length,
 )
 
 const totalStock = computed(() =>
-  products.value.reduce(
-    (total, product) => total + Number(product.stockQuantity || 0),
-    0
-  )
+  products.value.reduce((total, product) => total + Number(product.stockQuantity || 0), 0),
 )
 
 function stockStatus(product) {
@@ -87,8 +96,7 @@ async function fetchProducts() {
     const response = await productService.getAll()
     products.value = response.data
   } catch (err) {
-    error.value = err.response?.data?.message ||
-      'Unable to load products. Please try again.'
+    error.value = err.response?.data?.message || 'Unable to load products. Please try again.'
   } finally {
     loading.value = false
   }
@@ -108,7 +116,7 @@ function openEditForm(product) {
     name: product.name,
     sku: product.sku,
     description: product.description || '',
-    category: product.category,
+    categoryId: product.category?.id ?? '',
     price: product.price,
     stockQuantity: product.stockQuantity,
     lowStockThreshold: product.lowStockThreshold,
@@ -131,7 +139,7 @@ async function saveProduct() {
   if (
     !form.value.name.trim() ||
     !form.value.sku.trim() ||
-    !form.value.category.trim() ||
+    !form.value.categoryId ||
     Number(form.value.price) <= 0 ||
     form.value.stockQuantity < 0 ||
     form.value.lowStockThreshold < 0
@@ -141,15 +149,17 @@ async function saveProduct() {
   }
 
   saving.value = true
-
   const payload = {
-    ...form.value,
     name: form.value.name.trim(),
     sku: form.value.sku.trim(),
-    category: form.value.category.trim(),
+    description: form.value.description,
+    category: {
+      id: Number(form.value.categoryId),
+    },
     price: Number(form.value.price),
     stockQuantity: Number(form.value.stockQuantity),
     lowStockThreshold: Number(form.value.lowStockThreshold),
+    active: form.value.active,
   }
 
   try {
@@ -162,17 +172,15 @@ async function saveProduct() {
     closeForm()
     await fetchProducts()
   } catch (err) {
-    error.value = err.response?.data?.message ||
-      'Unable to save product. Please check the information.'
+    error.value =
+      err.response?.data?.message || 'Unable to save product. Please check the information.'
   } finally {
     saving.value = false
   }
 }
 
 async function deleteProduct(product) {
-  const confirmed = window.confirm(
-    `Are you sure you want to delete "${product.name}"?`
-  )
+  const confirmed = window.confirm(`Are you sure you want to delete "${product.name}"?`)
 
   if (!confirmed) return
 
@@ -182,8 +190,7 @@ async function deleteProduct(product) {
     await productService.delete(product.id)
     await fetchProducts()
   } catch (err) {
-    error.value = err.response?.data?.message ||
-      'Unable to delete product.'
+    error.value = err.response?.data?.message || 'Unable to delete product.'
   }
 }
 
@@ -195,12 +202,14 @@ function formatPrice(price) {
   }).format(price || 0)
 }
 
-onMounted(fetchProducts)
+onMounted(() => {
+  fetchProducts()
+  fetchCategories()
+})
 </script>
 
 <template>
   <div class="products-page">
-
     <!-- Page Header -->
     <div class="page-header">
       <div>
@@ -288,11 +297,7 @@ onMounted(fetchProducts)
 
         <div class="search-box">
           <Search :size="17" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="Search products..."
-          />
+          <input v-model="searchQuery" type="text" placeholder="Search products..." />
         </div>
       </div>
 
@@ -305,18 +310,10 @@ onMounted(fetchProducts)
         <Package :size="36" />
         <h3>No products found</h3>
         <p>
-          {{
-            searchQuery
-              ? 'Try another search term.'
-              : 'Start by adding your first product.'
-          }}
+          {{ searchQuery ? 'Try another search term.' : 'Start by adding your first product.' }}
         </p>
 
-        <button
-          v-if="!searchQuery"
-          class="btn-primary"
-          @click="openAddForm"
-        >
+        <button v-if="!searchQuery" class="btn-primary" @click="openAddForm">
           <Plus :size="17" />
           Add Product
         </button>
@@ -352,13 +349,11 @@ onMounted(fetchProducts)
               </td>
 
               <td>{{ product.sku }}</td>
-              <td>{{ product.category }}</td>
+              <td>{{ product.category?.name || 'Uncategorized' }}</td>
               <td class="price">{{ formatPrice(product.price) }}</td>
               <td>
                 <strong>{{ product.stockQuantity }}</strong>
-                <small class="threshold">
-                  Threshold: {{ product.lowStockThreshold }}
-                </small>
+                <small class="threshold"> Threshold: {{ product.lowStockThreshold }} </small>
               </td>
 
               <td>
@@ -368,10 +363,7 @@ onMounted(fetchProducts)
               </td>
 
               <td>
-                <span
-                  class="availability"
-                  :class="product.active ? 'available' : 'inactive'"
-                >
+                <span class="availability" :class="product.active ? 'available' : 'inactive'">
                   {{ product.active ? 'Active' : 'Inactive' }}
                 </span>
               </td>
@@ -408,7 +400,6 @@ onMounted(fetchProducts)
     <!-- Add/Edit Product Modal -->
     <div v-if="showForm" class="modal-overlay" @click.self="closeForm">
       <div class="modal-card">
-
         <div class="modal-header">
           <div>
             <h2>{{ editingId ? 'Edit Product' : 'Add New Product' }}</h2>
@@ -421,7 +412,6 @@ onMounted(fetchProducts)
         </div>
 
         <form @submit.prevent="saveProduct">
-
           <div v-if="error" class="form-error">
             {{ error }}
           </div>
@@ -429,32 +419,30 @@ onMounted(fetchProducts)
           <div class="form-grid">
             <div class="form-group">
               <label>Product Name *</label>
-              <input
-                v-model="form.name"
-                type="text"
-                placeholder="Wireless Mouse"
-                required
-              />
+              <input v-model="form.name" type="text" placeholder="Wireless Mouse" required />
             </div>
 
             <div class="form-group">
               <label>SKU *</label>
-              <input
-                v-model="form.sku"
-                type="text"
-                placeholder="ELEC-001"
-                required
-              />
+              <input v-model="form.sku" type="text" placeholder="ELEC-001" required />
             </div>
 
             <div class="form-group">
-              <label>Category *</label>
-              <input
-                v-model="form.category"
-                type="text"
-                placeholder="Electronics"
-                required
-              />
+              <label for="category">Category *</label>
+
+              <select id="category" v-model="form.categoryId" required>
+                <option value="" disabled>Select a category</option>
+
+                <option v-for="category in categories" :key="category.id" :value="category.id">
+                  {{ category.name }}
+                </option>
+              </select>
+
+              <small v-if="categoriesLoading"> Loading categories... </small>
+
+              <small v-else-if="categories.length === 0">
+                No active categories available. Create a category first.
+              </small>
             </div>
 
             <div class="form-group">
@@ -471,22 +459,12 @@ onMounted(fetchProducts)
 
             <div class="form-group">
               <label>Stock Quantity *</label>
-              <input
-                v-model.number="form.stockQuantity"
-                type="number"
-                min="0"
-                required
-              />
+              <input v-model.number="form.stockQuantity" type="number" min="0" required />
             </div>
 
             <div class="form-group">
               <label>Low Stock Threshold *</label>
-              <input
-                v-model.number="form.lowStockThreshold"
-                type="number"
-                min="0"
-                required
-              />
+              <input v-model.number="form.lowStockThreshold" type="number" min="0" required />
             </div>
           </div>
 
@@ -505,27 +483,15 @@ onMounted(fetchProducts)
           </label>
 
           <div class="modal-actions">
-            <button
-              type="button"
-              class="btn-secondary"
-              @click="closeForm"
-            >
-              Cancel
-            </button>
+            <button type="button" class="btn-secondary" @click="closeForm">Cancel</button>
 
-            <button
-              type="submit"
-              class="btn-primary"
-              :disabled="saving"
-            >
+            <button type="submit" class="btn-primary" :disabled="saving">
               {{ saving ? 'Saving...' : editingId ? 'Update Product' : 'Save Product' }}
             </button>
           </div>
-
         </form>
       </div>
     </div>
-
   </div>
 </template>
 
@@ -635,10 +601,22 @@ onMounted(fetchProducts)
   border-radius: 11px;
 }
 
-.stat-icon.purple { background: #eef2ff; color: #4f46e5; }
-.stat-icon.green { background: #e9f9f0; color: #16a34a; }
-.stat-icon.orange { background: #fff4e5; color: #ea580c; }
-.stat-icon.blue { background: #eaf4ff; color: #2563eb; }
+.stat-icon.purple {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+.stat-icon.green {
+  background: #e9f9f0;
+  color: #16a34a;
+}
+.stat-icon.orange {
+  background: #fff4e5;
+  color: #ea580c;
+}
+.stat-icon.blue {
+  background: #eaf4ff;
+  color: #2563eb;
+}
 
 .stat-card p {
   color: var(--text-secondary, #8490a4);
@@ -760,12 +738,27 @@ td {
   font-weight: 600;
 }
 
-.status-badge.in { background: #e9f9f0; color: #15803d; }
-.status-badge.low { background: #fff4e5; color: #c2410c; }
-.status-badge.out { background: #feecec; color: #dc2626; }
+.status-badge.in {
+  background: #e9f9f0;
+  color: #15803d;
+}
+.status-badge.low {
+  background: #fff4e5;
+  color: #c2410c;
+}
+.status-badge.out {
+  background: #feecec;
+  color: #dc2626;
+}
 
-.availability.available { background: #e9f9f0; color: #15803d; }
-.availability.inactive { background: #f1f3f5; color: #64748b; }
+.availability.available {
+  background: #e9f9f0;
+  color: #15803d;
+}
+.availability.inactive {
+  background: #f1f3f5;
+  color: #64748b;
+}
 
 .actions {
   display: flex;
@@ -782,8 +775,14 @@ td {
   cursor: pointer;
 }
 
-.action-btn.edit { background: #eef2ff; color: #4f46e5; }
-.action-btn.delete { background: #feecec; color: #dc2626; }
+.action-btn.edit {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+.action-btn.delete {
+  background: #feecec;
+  color: #dc2626;
+}
 
 .state-message {
   min-height: 230px;
@@ -835,7 +834,9 @@ td {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .modal-overlay {
@@ -904,6 +905,7 @@ td {
 }
 
 .form-group input,
+.form-group select,
 .form-group textarea {
   width: 100%;
   box-sizing: border-box;
@@ -917,6 +919,7 @@ td {
 }
 
 .form-group input:focus,
+.form-group select:focus,
 .form-group textarea:focus {
   border-color: #6366f1;
 }
@@ -980,3 +983,4 @@ td {
   }
 }
 </style>
+

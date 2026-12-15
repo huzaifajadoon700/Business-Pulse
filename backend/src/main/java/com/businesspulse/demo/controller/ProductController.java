@@ -78,12 +78,12 @@ public class ProductController {
         return productService.searchProducts(name);
     }
 
-    @GetMapping("/category/{category}")
-    @Operation(summary = "Get products by category")
+    @GetMapping("/category/{categoryId}")
+    @Operation(summary = "Get products by category ID")
     public List<Product> getProductsByCategory(
-            @PathVariable String category) {
+            @PathVariable Long categoryId) {
 
-        return productService.getProductsByCategory(category);
+        return productService.getProductsByCategory(categoryId);
     }
 
     @GetMapping("/low-stock")
