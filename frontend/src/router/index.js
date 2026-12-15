@@ -6,6 +6,8 @@ import EmployeesView from '../views/EmployeesView.vue'
 
 import { requireAuth, guestOnly, requireAdmin } from './authGuard'
 import ActivityLogsView from '../views/ActivityLogsView.vue'
+import ProductsView from '../views/ProductsView.vue'
+
 const DepartmentsView = () => import('../views/DepartmentsView.vue')
 
 const PlaceholderView = {
@@ -94,6 +96,11 @@ const router = createRouter({
           name: 'ActivityLogs',
           component: ActivityLogsView,
           beforeEnter: requireAdmin,
+        },
+        {
+          path: 'products',
+          name: 'Products',
+          component: ProductsView,
         },
       ],
     },

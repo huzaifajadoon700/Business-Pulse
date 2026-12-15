@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   Settings,
   Activity,
+  Package,
 } from 'lucide-vue-next'
 
 import { useRoute } from 'vue-router'
@@ -25,13 +26,14 @@ const menuItems = [
   { name: 'Customers', path: '/customers', icon: UserRound },
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
-{ name: 'Users', path: '/users', icon: Users, adminOnly: true },
+  { name: 'Users', path: '/users', icon: Users, adminOnly: true },
   {
     name: 'Activity Logs',
     path: '/activity-logs',
     icon: Activity,
     adminOnly: true,
   },
+  { name: 'Products', path: '/products', icon: Package },
 ]
 const visibleMenuItems = computed(() => {
   return menuItems.filter((item) => {
