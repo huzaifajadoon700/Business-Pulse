@@ -457,15 +457,20 @@ onMounted(() => {
               />
             </div>
 
-            <div class="form-group">
-              <label>Stock Quantity *</label>
+            <div v-if="!editingId" class="form-group">
+              <label>Initial Stock Quantity *</label>
               <input v-model.number="form.stockQuantity" type="number" min="0" required />
             </div>
 
-            <div class="form-group">
-              <label>Low Stock Threshold *</label>
-              <input v-model.number="form.lowStockThreshold" type="number" min="0" required />
-            </div>
+           <div v-if="!editingId" class="form-group">
+             <label>Low Stock Threshold *</label>
+             <input
+               v-model.number="form.lowStockThreshold"
+               type="number"
+               min="0"
+               required
+             />
+           </div>
           </div>
 
           <div class="form-group full-width">
@@ -983,4 +988,3 @@ td {
   }
 }
 </style>
-

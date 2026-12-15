@@ -20,7 +20,6 @@ import { useAuth } from '../../stores/auth'
 const route = useRoute()
 const { user } = useAuth()
 
-// All navigation items
 const menuItems = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
   { name: 'Employees', path: '/employees', icon: Users },
@@ -29,6 +28,7 @@ const menuItems = [
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
   { name: 'Users', path: '/users', icon: Users, adminOnly: true },
+  { name: 'Products', path: '/products', icon: Package },
   { name: 'Categories', path: '/product-categories', icon: Tags },
   { name: 'Inventory', path: '/inventory', icon: Boxes },
   {
@@ -37,19 +37,17 @@ const menuItems = [
     icon: Activity,
     adminOnly: true,
   },
-  { name: 'Products', path: '/products', icon: Package },
 ]
+
 const visibleMenuItems = computed(() => {
   return menuItems.filter((item) => {
     if (item.adminOnly) {
       return user.value?.role === 'ADMIN'
     }
-
     return true
   })
 })
 
-// Get logged-in user's initials
 const userInitials = computed(() => {
   const name = user.value?.fullName || 'BusinessPulse'
 
@@ -61,10 +59,7 @@ const userInitials = computed(() => {
     .join('')
 })
 
-// Get logged-in user's role
-const userRole = computed(() => {
-  return user.value?.role || 'USER'
-})
+const userRole = computed(() => user.value?.role || 'USER')
 </script>
 
 <template>
@@ -74,11 +69,10 @@ const userRole = computed(() => {
       <div class="brand-icon">
         <Activity :size="23" />
       </div>
-
       <span>BusinessPulse</span>
     </div>
 
-    <!-- Main Navigation -->
+    <!-- Workspace Navigation -->
     <div class="menu-heading">WORKSPACE</div>
 
     <nav class="navigation">
@@ -113,7 +107,6 @@ const userRole = computed(() => {
           <strong>
             {{ user?.fullName || 'BusinessPulse User' }}
           </strong>
-
           <small>{{ userRole }} Account</small>
         </div>
       </div>
@@ -126,13 +119,20 @@ const userRole = computed(() => {
   width: 255px;
   min-width: 255px;
   height: 100vh;
+  box-sizing: border-box;
+  flex-shrink: 0;
+
   position: sticky;
   top: 0;
+
   display: flex;
   flex-direction: column;
-  padding: 25px 16px;
+
+  padding: 25px 16px 12px;
   background: #101b33;
   color: #cbd5e1;
+
+  overflow: hidden;
 }
 
 .brand {
@@ -143,7 +143,8 @@ const userRole = computed(() => {
   color: white;
   font-size: 20px;
   font-weight: 700;
-  margin-bottom: 45px;
+  margin-bottom: 35px;
+  flex-shrink: 0;
 }
 
 .brand-icon {
@@ -154,6 +155,7 @@ const userRole = computed(() => {
   border-radius: 10px;
   background: #2563eb;
   color: white;
+  flex-shrink: 0;
 }
 
 .menu-heading {
@@ -163,12 +165,30 @@ const userRole = computed(() => {
   color: #8190a9;
   padding: 0 12px;
   margin-bottom: 12px;
+  flex-shrink: 0;
 }
 
 .navigation {
   display: flex;
   flex-direction: column;
   gap: 6px;
+
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  scrollbar-width: thin;
+  scrollbar-color: #34445f transparent;
+}
+
+.navigation::-webkit-scrollbar {
+  width: 5px;
+}
+
+.navigation::-webkit-scrollbar-thumb {
+  background: #34445f;
+  border-radius: 10px;
 }
 
 .nav-link {
@@ -176,6 +196,10 @@ const userRole = computed(() => {
   align-items: center;
   gap: 13px;
   padding: 12px;
+  min-height: 43px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+
   border-radius: 8px;
   color: #cbd5e1;
   text-decoration: none;
@@ -194,7 +218,8 @@ const userRole = computed(() => {
 }
 
 .sidebar-bottom {
-  margin-top: auto;
+  margin-top: 12px;
+  flex-shrink: 0;
 }
 
 .workspace-card {
@@ -202,7 +227,7 @@ const userRole = computed(() => {
   align-items: center;
   gap: 11px;
   margin-top: 25px;
-  padding: 14px 9px;
+  padding: 14px 9px 4px;
   border-top: 1px solid #34445f;
   min-width: 0;
 }
@@ -222,6 +247,7 @@ const userRole = computed(() => {
 
 .workspace-info {
   min-width: 0;
+  overflow: hidden;
 }
 
 .workspace-card strong {
