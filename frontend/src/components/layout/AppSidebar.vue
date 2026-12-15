@@ -9,6 +9,8 @@ import {
   Settings,
   Activity,
   Package,
+  Tags,
+  Boxes,
 } from 'lucide-vue-next'
 
 import { useRoute } from 'vue-router'
@@ -27,6 +29,8 @@ const menuItems = [
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
   { name: 'Users', path: '/users', icon: Users, adminOnly: true },
+  { name: 'Categories', path: '/product-categories', icon: Tags },
+  { name: 'Inventory', path: '/inventory', icon: Boxes },
   {
     name: 'Activity Logs',
     path: '/activity-logs',

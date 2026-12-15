@@ -85,7 +85,6 @@ public class ProductService {
         existingProduct.setDescription(updatedProduct.getDescription());
         existingProduct.setCategory(resolveCategory(updatedProduct.getCategory()));
         existingProduct.setPrice(updatedProduct.getPrice());
-        existingProduct.setStockQuantity(updatedProduct.getStockQuantity());
         existingProduct.setLowStockThreshold(updatedProduct.getLowStockThreshold());
         existingProduct.setActive(updatedProduct.getActive());
 

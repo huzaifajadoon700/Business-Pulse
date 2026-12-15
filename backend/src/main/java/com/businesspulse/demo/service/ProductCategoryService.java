@@ -3,6 +3,7 @@ package com.businesspulse.demo.service;
 
 import com.businesspulse.demo.entity.ProductCategory;
 import com.businesspulse.demo.repository.ProductCategoryRepository;
+import com.businesspulse.demo.repository.ProductRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,10 +17,13 @@ import java.util.List;
 public class ProductCategoryService {
 
     private final ProductCategoryRepository categoryRepository;
+    private final ProductRepository productRepository;
 
     public ProductCategoryService(
-            ProductCategoryRepository categoryRepository) {
+            ProductCategoryRepository categoryRepository,
+            ProductRepository productRepository) {
         this.categoryRepository = categoryRepository;
+        this.productRepository = productRepository;
     }
 
     public List<ProductCategory> getAllCategories() {
@@ -77,7 +81,16 @@ public class ProductCategoryService {
     }
 
     public void deleteCategory(Long id) {
+
         ProductCategory category = getCategoryById(id);
+
+        if (productRepository.existsByCategoryId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This category contains products. Deactivate it instead of deleting."
+            );
+        }
+
         categoryRepository.delete(category);
     }
 }

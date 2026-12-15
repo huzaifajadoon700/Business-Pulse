@@ -24,6 +24,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByNameContainingIgnoreCase(String name);
 
+    boolean existsByCategoryId(Long categoryId);
+
     @Query("""
         SELECT p FROM Product p
         WHERE p.stockQuantity <= p.lowStockThreshold

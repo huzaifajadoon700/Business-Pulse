@@ -9,26 +9,13 @@ import ActivityLogsView from '../views/ActivityLogsView.vue'
 import ProductsView from '../views/ProductsView.vue'
 
 const DepartmentsView = () => import('../views/DepartmentsView.vue')
-
-const PlaceholderView = {
-  template: `
-        <div style="padding: 10px 0">
-            <h1 style="color: #0f172a; font-size: 25px">
-                {{ $route.meta.title }}
-            </h1>
-
-            <p style="color: #64748b; margin-top: 10px">
-                This module is coming soon.
-            </p>
-        </div>
-    `,
-}
+const ProductCategoriesView = () => import('../views/ProductCategoriesView.vue')
+const InventoryView = () => import('../views/InventoryView.vue')
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
 
   routes: [
-    // Public authentication routes
     {
       path: '/login',
       name: 'login',
@@ -41,8 +28,6 @@ const router = createRouter({
       component: () => import('../views/RegisterView.vue'),
       beforeEnter: guestOnly,
     },
-
-    // Protected dashboard routes
     {
       path: '/',
       component: AppLayout,
@@ -102,10 +87,18 @@ const router = createRouter({
           name: 'Products',
           component: ProductsView,
         },
+        {
+          path: 'product-categories',
+          name: 'ProductCategories',
+          component: ProductCategoriesView,
+        },
+        {
+          path: 'inventory',
+          name: 'Inventory',
+          component: InventoryView,
+        },
       ],
     },
-
-    // Redirect unknown routes
     {
       path: '/:pathMatch(.*)*',
       redirect: '/',
