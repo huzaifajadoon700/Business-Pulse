@@ -30,19 +30,22 @@ public class SalesOrderService {
     private final ProductRepository productRepository;
     private final InventoryMovementRepository movementRepository;
     private final ActivityLogService activityLogService;
+    private final NotificationService notificationService;
 
     public SalesOrderService(
             SalesOrderRepository salesOrderRepository,
             CustomerRepository customerRepository,
             ProductRepository productRepository,
             InventoryMovementRepository movementRepository,
-            ActivityLogService activityLogService) {
+            ActivityLogService activityLogService,
+            NotificationService notificationService) {
 
         this.salesOrderRepository = salesOrderRepository;
         this.customerRepository = customerRepository;
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
         this.activityLogService = activityLogService;
+        this.notificationService = notificationService;
     }
 
     private String getCurrentUserEmail() {
@@ -73,10 +76,12 @@ public class SalesOrderService {
             throw new ResourceNotFoundException(
                     "Customer not found with ID: " + customerId);
         }
+
         return salesOrderRepository.findByCustomerId(customerId);
     }
 
     public SalesOrder createOrder(SalesOrderRequest request) {
+
         Customer customer = customerRepository.findById(request.customerId())
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -84,8 +89,11 @@ public class SalesOrderService {
 
         SalesOrder order = new SalesOrder();
         order.setCustomer(customer);
+
         order.setOrderDate(request.orderDate() != null
-                ? request.orderDate() : java.time.LocalDate.now());
+                ? request.orderDate()
+                : java.time.LocalDate.now());
+
         order.setNotes(request.notes());
 
         // New orders always start as Pending.
@@ -95,6 +103,14 @@ public class SalesOrderService {
         calculateTotal(order);
 
         SalesOrder saved = salesOrderRepository.save(order);
+
+        // Create notification for a newly created order.
+        notificationService.create(
+                "New Order Created",
+                "Order #" + saved.getId() + " has been created.",
+                "ORDER",
+                saved.getId()
+        );
 
         activityLogService.logActivity(
                 getCurrentUserEmail(),
@@ -106,7 +122,9 @@ public class SalesOrderService {
 
         return saved;
     }
+
     public SalesOrder updateOrder(Long id, SalesOrderRequest request) {
+
         SalesOrder order = getOrderById(id);
 
         String currentStatus = order.getStatus();
@@ -120,6 +138,7 @@ public class SalesOrderService {
 
         // A completed order can only be cancelled.
         if ("Completed".equalsIgnoreCase(currentStatus)) {
+
             if (!"Cancelled".equals(requestedStatus)) {
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
@@ -203,6 +222,7 @@ public class SalesOrderService {
         BigDecimal total = BigDecimal.ZERO;
 
         for (OrderItemRequest request : requests) {
+
             if (request.quantity() == null || request.quantity() < 1) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
@@ -238,6 +258,7 @@ public class SalesOrderService {
     }
 
     private void calculateTotal(SalesOrder order) {
+
         BigDecimal total = order.getItems().stream()
                 .map(OrderItem::getLineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -252,12 +273,14 @@ public class SalesOrderService {
     }
 
     private void deductStock(SalesOrder order) {
+
         List<OrderItem> items = order.getItems().stream()
                 .sorted(Comparator.comparing(
                         item -> item.getProduct().getId()))
                 .toList();
 
         for (OrderItem item : items) {
+
             Product product = productRepository
                     .findByIdForUpdate(item.getProduct().getId())
                     .orElseThrow(() ->
@@ -275,8 +298,12 @@ public class SalesOrderService {
             }
 
             int updated = previous - quantity;
+
             product.setStockQuantity(updated);
             productRepository.save(product);
+
+            // Generate low-stock notification after stock deduction.
+            notificationService.createLowStockAlert(product);
 
             saveMovement(
                     product,
@@ -288,12 +315,14 @@ public class SalesOrderService {
     }
 
     private void restoreStock(SalesOrder order) {
+
         List<OrderItem> items = order.getItems().stream()
                 .sorted(Comparator.comparing(
                         item -> item.getProduct().getId()))
                 .toList();
 
         for (OrderItem item : items) {
+
             Product product = productRepository
                     .findByIdForUpdate(item.getProduct().getId())
                     .orElseThrow(() ->
@@ -332,6 +361,7 @@ public class SalesOrderService {
     }
 
     private String normalizeStatus(String status) {
+
         if (status == null || status.isBlank()) {
             return "Pending";
         }
@@ -348,6 +378,7 @@ public class SalesOrderService {
     }
 
     public void deleteOrder(Long id) {
+
         SalesOrder order = getOrderById(id);
 
         if ("Completed".equalsIgnoreCase(order.getStatus())) {

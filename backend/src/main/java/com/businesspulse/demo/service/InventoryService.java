@@ -23,15 +23,18 @@ public class InventoryService {
     private final ProductRepository productRepository;
     private final InventoryMovementRepository movementRepository;
     private final ActivityLogService activityLogService;
+    private final NotificationService notificationService;
 
     public InventoryService(
             ProductRepository productRepository,
             InventoryMovementRepository movementRepository,
-            ActivityLogService activityLogService
+            ActivityLogService activityLogService,
+            NotificationService notificationService
     ) {
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
         this.activityLogService = activityLogService;
+        this.notificationService = notificationService;
     }
 
     public InventoryMovement adjustStock(
@@ -70,6 +73,9 @@ public class InventoryService {
 
         product.setStockQuantity(newQuantity);
         productRepository.save(product);
+
+        // Generate low-stock notification when threshold is reached.
+        notificationService.createLowStockAlert(product);
 
         String reason = request.reason() == null
                 ? "Manual stock adjustment"

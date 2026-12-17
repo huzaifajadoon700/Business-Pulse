@@ -1,9 +1,27 @@
+
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Search, ChevronDown, Menu, LogOut, UserRound, X, ArrowRight } from 'lucide-vue-next'
+import {
+  Search,
+  ChevronDown,
+  Menu,
+  LogOut,
+  UserRound,
+  X,
+  ArrowRight,
+  Bell,
+  Check,
+  CheckCheck,
+  RefreshCw,
+  Package,
+  ShoppingCart,
+  AlertTriangle,
+  Info,
+} from 'lucide-vue-next'
 
 import { useAuth } from '../../stores/auth'
+import api from '../../services/api'
 
 defineEmits(['toggle-sidebar'])
 
@@ -14,6 +32,15 @@ const profileMenuOpen = ref(false)
 const searchOpen = ref(false)
 const searchQuery = ref('')
 const searchInput = ref(null)
+
+const notificationMenuOpen = ref(false)
+const notifications = ref([])
+const unreadCount = ref(0)
+const notificationsLoading = ref(false)
+const notificationError = ref('')
+const markingAllRead = ref(false)
+
+let notificationInterval = null
 
 const pages = [
   { name: 'Dashboard', path: '/', keywords: 'home overview' },
@@ -37,7 +64,9 @@ const pages = [
 
 const isAdmin = computed(() => user.value?.role?.toUpperCase() === 'ADMIN')
 
-const availablePages = computed(() => pages.filter((page) => !page.adminOnly || isAdmin.value))
+const availablePages = computed(() =>
+  pages.filter((page) => !page.adminOnly || isAdmin.value),
+)
 
 const filteredPages = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
@@ -63,9 +92,14 @@ const userInitials = computed(() => {
 const userName = computed(() => user.value?.fullName || 'BusinessPulse User')
 const userRole = computed(() => user.value?.role || 'USER')
 
+const displayedNotifications = computed(() =>
+  notifications.value.slice(0, 8),
+)
+
 function openSearch() {
   searchOpen.value = true
   profileMenuOpen.value = false
+  notificationMenuOpen.value = false
 
   setTimeout(() => searchInput.value?.focus(), 0)
 }
@@ -78,13 +112,146 @@ function closeSearch() {
 function navigateToPage(path) {
   closeSearch()
   profileMenuOpen.value = false
+  notificationMenuOpen.value = false
   router.push(path)
 }
 
 function handleLogout() {
   logout()
   profileMenuOpen.value = false
+  notificationMenuOpen.value = false
   router.push('/login')
+}
+
+// ---------------- NOTIFICATIONS ----------------
+
+
+async function loadNotifications() {
+  if (notificationsLoading.value) return
+
+  notificationsLoading.value = true
+  notificationError.value = ''
+
+  try {
+    const [allResponse, unreadResponse] = await Promise.all([
+      api.get('/notifications'),
+      api.get('/notifications/unread'),
+    ])
+
+    notifications.value = Array.isArray(allResponse.data)
+      ? allResponse.data
+      : []
+
+    unreadCount.value = Array.isArray(unreadResponse.data)
+      ? unreadResponse.data.length
+      : 0
+  } catch (error) {
+    notificationError.value =
+      error.response?.data?.message ||
+      'Unable to load notifications.'
+  } finally {
+    notificationsLoading.value = false
+  }
+}
+
+
+async function toggleNotificationMenu() {
+  notificationMenuOpen.value = !notificationMenuOpen.value
+  profileMenuOpen.value = false
+
+  if (notificationMenuOpen.value) {
+    await loadNotifications()
+  }
+}
+
+async function markAsRead(notification) {
+  if (notification.read) return
+
+  try {
+    await api.patch(`/notifications/${notification.id}/read`)
+
+    notification.read = true
+    unreadCount.value = Math.max(0, unreadCount.value - 1)
+  } catch (error) {
+    console.error('Unable to mark notification as read:', error)
+  }
+}
+
+
+async function markAllAsRead() {
+  if (unreadCount.value === 0 || markingAllRead.value) return
+
+  markingAllRead.value = true
+
+  try {
+    await api.patch('/notifications/read-all')
+
+    notifications.value = notifications.value.map((notification) => ({
+      ...notification,
+      read: true,
+    }))
+
+    unreadCount.value = 0
+    notificationError.value = ''
+  } catch (error) {
+    notificationError.value =
+      error.response?.data?.message ||
+      'Unable to mark notifications as read.'
+
+    console.error('Mark all as read failed:', error)
+  } finally {
+    markingAllRead.value = false
+  }
+}
+
+
+async function openNotification(notification) {
+  await markAsRead(notification)
+
+  notificationMenuOpen.value = false
+
+  if (notification.type === 'ORDER') {
+    router.push('/orders')
+  } else if (notification.type === 'LOW_STOCK') {
+    router.push('/inventory')
+  }
+}
+
+function getNotificationIcon(type) {
+  switch (type) {
+    case 'LOW_STOCK':
+      return AlertTriangle
+    case 'ORDER':
+      return ShoppingCart
+    default:
+      return Info
+  }
+}
+
+function getNotificationClass(type) {
+  switch (type) {
+    case 'LOW_STOCK':
+      return 'low-stock'
+    case 'ORDER':
+      return 'order'
+    default:
+      return 'general'
+  }
+}
+
+function formatNotificationDate(date) {
+  if (!date) return ''
+
+  const parsedDate = new Date(date)
+
+  if (Number.isNaN(parsedDate.getTime())) return ''
+
+  return parsedDate.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 function handleKeydown(event) {
@@ -96,22 +263,37 @@ function handleKeydown(event) {
   if (event.key === 'Escape') {
     closeSearch()
     profileMenuOpen.value = false
+    notificationMenuOpen.value = false
   }
 }
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+
+  loadNotifications()
+
+  notificationInterval = window.setInterval(() => {
+    loadNotifications()
+  }, 30000)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+
+  if (notificationInterval) {
+    window.clearInterval(notificationInterval)
+  }
 })
 </script>
 
 <template>
   <header class="top-header">
     <div class="header-left">
-      <button class="mobile-menu" @click="$emit('toggle-sidebar')" aria-label="Open navigation">
+      <button
+        class="mobile-menu"
+        @click="$emit('toggle-sidebar')"
+        aria-label="Open navigation"
+      >
         <Menu :size="21" />
       </button>
 
@@ -123,10 +305,133 @@ onUnmounted(() => {
     </div>
 
     <div class="header-right">
+
+      <!-- Notifications -->
+      <div class="notification-container">
+        <button
+          class="notification-button"
+          @click="toggleNotificationMenu"
+          aria-label="Open notifications"
+          :aria-expanded="notificationMenuOpen"
+        >
+          <Bell :size="20" />
+
+          <span
+            v-if="unreadCount > 0"
+            class="notification-badge"
+          >
+            {{ unreadCount > 99 ? '99+' : unreadCount }}
+          </span>
+        </button>
+
+        <div
+          v-if="notificationMenuOpen"
+          class="notification-dropdown"
+        >
+          <div class="notification-header">
+            <div>
+              <h3>Notifications</h3>
+              <p>
+                {{ unreadCount }} unread notification{{ unreadCount === 1 ? '' : 's' }}
+              </p>
+            </div>
+
+            <button
+              class="refresh-button"
+              @click="loadNotifications"
+              :disabled="notificationsLoading"
+              aria-label="Refresh notifications"
+              title="Refresh"
+            >
+              <RefreshCw
+                :size="16"
+                :class="{ spinning: notificationsLoading }"
+              />
+            </button>
+          </div>
+
+          <div class="notification-actions">
+            <button
+              @click="markAllAsRead"
+              :disabled="unreadCount === 0 || markingAllRead"
+            >
+              <CheckCheck :size="15" />
+              Mark all as read
+            </button>
+          </div>
+
+          <div class="notification-list">
+
+            <div v-if="notificationsLoading && notifications.length === 0" class="notification-state">
+              <RefreshCw :size="20" class="spinning" />
+              <span>Loading notifications...</span>
+            </div>
+
+            <div v-else-if="notificationError" class="notification-state error-state">
+              {{ notificationError }}
+              <button @click="loadNotifications">Try again</button>
+            </div>
+
+            <div
+              v-else-if="displayedNotifications.length === 0"
+              class="notification-state"
+            >
+              <Bell :size="25" />
+              <strong>You're all caught up!</strong>
+              <span>No notifications available.</span>
+            </div>
+
+            <button
+              v-for="notification in displayedNotifications"
+              :key="notification.id"
+              class="notification-item"
+              :class="{
+                unread: !notification.read,
+                [getNotificationClass(notification.type)]: true,
+              }"
+              @click="openNotification(notification)"
+            >
+              <div class="notification-icon">
+                <component
+                  :is="getNotificationIcon(notification.type)"
+                  :size="18"
+                />
+              </div>
+
+              <div class="notification-content">
+                <div class="notification-title">
+                  {{ notification.title }}
+                  <span v-if="!notification.read" class="unread-dot"></span>
+                </div>
+
+                <p>{{ notification.message }}</p>
+
+                <small>
+                  {{ formatNotificationDate(notification.createdAt) }}
+                </small>
+              </div>
+
+              <span
+                v-if="!notification.read"
+                class="mark-read-icon"
+                title="Mark as read"
+              >
+                <Check :size="15" />
+              </span>
+            </button>
+          </div>
+
+          <div class="notification-footer">
+            <span>Showing latest 8 notifications</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Profile -->
       <div class="profile-container">
         <button
           class="profile"
-          @click="profileMenuOpen = !profileMenuOpen"
+          @click="profileMenuOpen = !profileMenuOpen; notificationMenuOpen = false"
           aria-label="Open profile menu"
           :aria-expanded="profileMenuOpen"
         >
@@ -160,6 +465,7 @@ onUnmounted(() => {
     </div>
   </header>
 
+  <!-- Global Search -->
   <Teleport to="body">
     <div v-if="searchOpen" class="search-backdrop" @click.self="closeSearch">
       <section class="search-modal">
@@ -193,7 +499,9 @@ onUnmounted(() => {
             <ArrowRight :size="16" />
           </button>
 
-          <div v-if="filteredPages.length === 0" class="no-results">No pages found.</div>
+          <div v-if="filteredPages.length === 0" class="no-results">
+            No pages found.
+          </div>
         </div>
 
         <div class="search-footer">
@@ -251,7 +559,8 @@ onUnmounted(() => {
   font-family: inherit;
 }
 
-.profile-container {
+.profile-container,
+.notification-container {
   position: relative;
 }
 
@@ -368,6 +677,256 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
+/* Notification button */
+.notification-button {
+  width: 40px;
+  height: 40px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  background: white;
+  color: #475569;
+  cursor: pointer;
+}
+
+.notification-button:hover {
+  background: #f8fafc;
+  color: #2563eb;
+}
+
+.notification-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 20px;
+  background: #dc2626;
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* Notification dropdown */
+.notification-dropdown {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: -70px;
+  width: 370px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 15px 40px rgba(15, 23, 42, 0.15);
+  z-index: 100;
+  overflow: hidden;
+}
+
+.notification-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.notification-header h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.notification-header p {
+  margin: 5px 0 0;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.refresh-button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.refresh-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.notification-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 9px 13px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.notification-actions button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: transparent;
+  border: none;
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notification-actions button:disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.notification-list {
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.notification-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  background: white;
+  cursor: pointer;
+}
+
+.notification-item:hover {
+  background: #f8fafc;
+}
+
+.notification-item.unread {
+  background: #f8fbff;
+}
+
+.notification-icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.notification-item.low-stock .notification-icon {
+  color: #d97706;
+  background: #fef3c7;
+}
+
+.notification-item.order .notification-icon {
+  color: #2563eb;
+  background: #dbeafe;
+}
+
+.notification-item.general .notification-icon {
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.notification-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.notification-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.notification-content p {
+  margin: 5px 0;
+  color: #475569;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.notification-content small {
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+.unread-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #2563eb;
+}
+
+.mark-read-icon {
+  color: #2563eb;
+  margin-top: 3px;
+}
+
+.notification-state {
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  padding: 20px;
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+}
+
+.notification-state strong {
+  color: #334155;
+  font-size: 13px;
+}
+
+.error-state {
+  color: #dc2626;
+}
+
+.error-state button {
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  cursor: pointer;
+}
+
+.notification-footer {
+  padding: 10px;
+  text-align: center;
+  background: #f8fafc;
+  border-top: 1px solid #e5e7eb;
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Search modal */
 .search-backdrop {
   position: fixed;
   inset: 0;
@@ -482,6 +1041,10 @@ onUnmounted(() => {
   .profile > svg {
     display: none;
   }
+
+  .notification-dropdown {
+    right: -55px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -496,6 +1059,14 @@ onUnmounted(() => {
 
   .search-footer {
     gap: 10px;
+  }
+
+  .notification-dropdown {
+    position: fixed;
+    top: 85px;
+    left: 10px;
+    right: 10px;
+    width: auto;
   }
 }
 </style>
