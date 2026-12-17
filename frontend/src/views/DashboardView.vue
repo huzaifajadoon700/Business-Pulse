@@ -11,6 +11,10 @@ import {
   Activity,
   Clock,
   CheckCircle,
+  Package,
+  AlertTriangle,
+  ClipboardList,
+  ArrowRight
 } from 'lucide-vue-next'
 
 import api from '../services/api'
@@ -27,9 +31,13 @@ const dashboard = ref({
   departmentBreakdown: {},
   totalSalaryExpenditure: 0,
   totalOrders: 0,
+  totalOrderValue: 0,
   totalRevenue: 0,
   pendingOrders: 0,
   completedOrders: 0,
+  lowStockCount: 0,
+  lowStockProducts: [],
+  recentOrders: []
 })
 
 const salaryByDepartment = ref([])
@@ -41,8 +49,18 @@ const formatCurrency = (amount) => {
   return new Intl.NumberFormat('en-PK', {
     style: 'currency',
     currency: 'PKR',
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 0
   }).format(Number(amount) || 0)
+}
+
+const formatDate = (date) => {
+  if (!date) return 'N/A'
+
+  return new Date(date).toLocaleDateString('en-PK', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  })
 }
 
 const maxDepartmentSalary = computed(() => {
@@ -57,11 +75,12 @@ const maxDepartmentSalary = computed(() => {
 const maxDepartmentEmployees = computed(() => {
   return Math.max(
     0,
-    ...Object.values(dashboard.value.departmentBreakdown).map(Number)
+    ...Object.values(
+      dashboard.value.departmentBreakdown || {}
+    ).map(Number)
   )
 })
 
-// Fetch dashboard data
 async function fetchDashboard() {
   loading.value = true
   error.value = ''
@@ -69,17 +88,16 @@ async function fetchDashboard() {
   try {
     const [summaryResponse, salaryResponse] = await Promise.all([
       api.get('/dashboard/summary'),
-      api.get('/dashboard/salary-by-department'),
+      api.get('/dashboard/salary-by-department')
     ])
 
     dashboard.value = {
       ...dashboard.value,
-      ...summaryResponse.data,
+      ...summaryResponse.data
     }
 
-    salaryByDepartment.value = salaryResponse.data
+    salaryByDepartment.value = salaryResponse.data || []
 
-    // Fetch recent activities only for ADMIN
     if (isAdmin.value) {
       try {
         const activityResponse = await api.get('/activity-logs')
@@ -103,70 +121,87 @@ async function fetchDashboard() {
   }
 }
 
-// Format activity date
 function formatActivityDate(date) {
   if (!date) return 'N/A'
 
   return new Date(date).toLocaleString('en-PK', {
     dateStyle: 'medium',
-    timeStyle: 'short',
+    timeStyle: 'short'
   })
 }
 
-// Activity badge styling
 function getActivityClass(action) {
   if (action === 'CREATE') return 'activity-create'
   if (action === 'DELETE') return 'activity-delete'
   if (action === 'CHANGE_PASSWORD') return 'activity-password'
   if (action === 'UPDATE_ROLE') return 'activity-role'
+  if (action === 'STOCK_ADJUSTMENT') return 'activity-stock'
 
   return 'activity-update'
 }
 
-// Dashboard statistics
+function getStatusClass(status) {
+  switch (status?.toLowerCase()) {
+    case 'completed':
+      return 'status-completed'
+    case 'processing':
+      return 'status-processing'
+    case 'cancelled':
+      return 'status-cancelled'
+    default:
+      return 'status-pending'
+  }
+}
+
 const stats = computed(() => [
   {
     title: 'Total Employees',
     value: dashboard.value.totalEmployees,
     icon: Users,
-    color: 'blue',
+    color: 'blue'
   },
   {
     title: 'Total Departments',
     value: dashboard.value.totalDepartments,
     icon: Building2,
-    color: 'purple',
+    color: 'purple'
   },
   {
     title: 'Total Salary Expenditure',
     value: formatCurrency(dashboard.value.totalSalaryExpenditure),
     icon: Wallet,
-    color: 'green',
+    color: 'green'
   },
   {
-    title: 'Total Revenue',
+    title: 'Completed Revenue',
     value: formatCurrency(dashboard.value.totalRevenue),
     icon: DollarSign,
-    color: 'orange',
+    color: 'orange'
   },
   {
     title: 'Total Orders',
     value: dashboard.value.totalOrders,
     icon: ShoppingCart,
-    color: 'orange',
+    color: 'orange'
   },
   {
     title: 'Pending Orders',
     value: dashboard.value.pendingOrders,
     icon: Clock,
-    color: 'purple',
+    color: 'purple'
   },
   {
     title: 'Completed Orders',
     value: dashboard.value.completedOrders,
     icon: CheckCircle,
-    color: 'green',
+    color: 'green'
   },
+  {
+    title: 'Low Stock Products',
+    value: dashboard.value.lowStockCount,
+    icon: AlertTriangle,
+    color: 'red'
+  }
 ])
 
 onMounted(fetchDashboard)
@@ -175,7 +210,6 @@ onMounted(fetchDashboard)
 <template>
   <div class="dashboard-page">
 
-    <!-- Page Heading -->
     <div class="page-heading">
       <div>
         <h1>Dashboard Overview</h1>
@@ -192,12 +226,11 @@ onMounted(fetchDashboard)
       </button>
     </div>
 
-    <!-- Error Message -->
     <div v-if="error" class="error-message">
       {{ error }}
     </div>
 
-    <!-- Statistics Cards -->
+    <!-- Statistics -->
     <div class="stats-grid">
       <div
         v-for="stat in stats"
@@ -218,7 +251,6 @@ onMounted(fetchDashboard)
     <!-- Analytics -->
     <div class="content-grid">
 
-      <!-- Employees by Department -->
       <div class="content-card">
         <div class="card-heading">
           <h3>Employees by Department</h3>
@@ -253,7 +285,7 @@ onMounted(fetchDashboard)
                 :style="{
                   width: maxDepartmentEmployees
                     ? (Number(count) / maxDepartmentEmployees) * 100 + '%'
-                    : '0%',
+                    : '0%'
                 }"
               ></div>
             </div>
@@ -261,7 +293,6 @@ onMounted(fetchDashboard)
         </div>
       </div>
 
-      <!-- Salary by Department -->
       <div class="content-card">
         <div class="card-heading">
           <h3>Salary by Department</h3>
@@ -296,7 +327,7 @@ onMounted(fetchDashboard)
                 :style="{
                   width: maxDepartmentSalary
                     ? (Number(item.totalSalary) / maxDepartmentSalary) * 100 + '%'
-                    : '0%',
+                    : '0%'
                 }"
               ></div>
             </div>
@@ -304,7 +335,106 @@ onMounted(fetchDashboard)
         </div>
       </div>
 
-      <!-- Welcome Card -->
+      <!-- Low Stock Alerts -->
+      <div class="content-card low-stock-card">
+        <div class="card-heading">
+          <div class="heading-title">
+            <AlertTriangle :size="19" class="warning-icon" />
+            <h3>Low Stock Alerts</h3>
+          </div>
+
+          <span class="count-badge">
+            {{ dashboard.lowStockCount || 0 }} Products
+          </span>
+        </div>
+
+        <div v-if="loading" class="empty-message">
+          Loading inventory...
+        </div>
+
+        <div
+          v-else-if="!dashboard.lowStockProducts?.length"
+          class="empty-state success-state"
+        >
+          <CheckCircle :size="30" />
+          <strong>Inventory looks good!</strong>
+          <p>No products are currently below their stock threshold.</p>
+        </div>
+
+        <div v-else class="low-stock-list">
+          <div
+            v-for="product in dashboard.lowStockProducts"
+            :key="product.id"
+            class="low-stock-item"
+          >
+            <div class="product-icon">
+              <Package :size="19" />
+            </div>
+
+            <div class="product-details">
+              <strong>{{ product.name }}</strong>
+              <small>SKU: {{ product.sku }}</small>
+            </div>
+
+            <div class="stock-details">
+              <strong>{{ product.stockQuantity }}</strong>
+              <small>Min: {{ product.lowStockThreshold }}</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Orders -->
+      <div class="content-card recent-orders-card">
+        <div class="card-heading">
+          <div class="heading-title">
+            <ClipboardList :size="19" />
+            <h3>Recent Orders</h3>
+          </div>
+
+          <span>Latest 5 orders</span>
+        </div>
+
+        <div v-if="loading" class="empty-message">
+          Loading recent orders...
+        </div>
+
+        <div
+          v-else-if="!dashboard.recentOrders?.length"
+          class="empty-state"
+        >
+          <ShoppingCart :size="30" />
+          <strong>No orders available</strong>
+          <p>New orders will appear here.</p>
+        </div>
+
+        <div v-else class="recent-orders-list">
+          <div
+            v-for="order in dashboard.recentOrders"
+            :key="order.id"
+            class="recent-order-item"
+          >
+            <div class="order-icon">
+              <ShoppingCart :size="18" />
+            </div>
+
+            <div class="order-details">
+              <strong>Order #{{ order.id }}</strong>
+              <small>{{ order.customerName }}</small>
+              <small>{{ formatDate(order.orderDate) }}</small>
+            </div>
+
+            <div class="order-summary">
+              <strong>{{ formatCurrency(order.totalAmount) }}</strong>
+              <span class="status-badge" :class="getStatusClass(order.status)">
+                {{ order.status }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Welcome -->
       <div class="content-card welcome-card">
         <div class="card-heading">
           <h3>BusinessPulse</h3>
@@ -314,8 +444,8 @@ onMounted(fetchDashboard)
           <h2>Your business at a glance.</h2>
 
           <p>
-            Manage employees, departments, customers and orders from one
-            central dashboard.
+            Manage employees, departments, customers, inventory and orders
+            from one central dashboard.
           </p>
 
           <div class="welcome-icon">
@@ -324,11 +454,14 @@ onMounted(fetchDashboard)
         </div>
       </div>
 
-      <!-- Recent Activities - ADMIN Only -->
+      <!-- Recent Activities -->
       <div v-if="isAdmin" class="content-card recent-activities-card">
-
         <div class="card-heading">
-          <h3>Recent Activities</h3>
+          <div class="heading-title">
+            <Activity :size="19" />
+            <h3>Recent Activities</h3>
+          </div>
+
           <span>Latest 5 activities</span>
         </div>
 
@@ -355,7 +488,6 @@ onMounted(fetchDashboard)
 
             <div class="activity-details">
               <strong>{{ activity.performedBy }}</strong>
-
               <p>{{ activity.description }}</p>
 
               <small>
@@ -477,6 +609,11 @@ onMounted(fetchDashboard)
   color: #df8735;
 }
 
+.stat-icon.red {
+  background: #fff0f0;
+  color: #dc4444;
+}
+
 .stat-card p {
   color: #8993a5;
   font-size: 12px;
@@ -508,13 +645,19 @@ onMounted(fetchDashboard)
   margin: 0;
 }
 
-.card-heading span {
+.card-heading > span {
   color: #269b58;
   background: #eaf8ef;
   padding: 5px 9px;
   border-radius: 20px;
   font-size: 10px;
   white-space: nowrap;
+}
+
+.heading-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
 }
 
 .department-item {
@@ -557,7 +700,8 @@ onMounted(fetchDashboard)
   background: #269b58;
 }
 
-.welcome-card {
+.welcome-card,
+.recent-activities-card {
   grid-column: 1 / -1;
 }
 
@@ -588,14 +732,146 @@ onMounted(fetchDashboard)
   font-size: 13px;
 }
 
-/* Recent Activities */
-.recent-activities-card {
-  grid-column: 1 / -1;
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 9px;
+  padding: 28px 12px;
+  color: #8993a5;
 }
 
+.empty-state strong {
+  color: #344054;
+  font-size: 13px;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.success-state {
+  color: #269b58;
+}
+
+.warning-icon {
+  color: #df8735;
+}
+
+.count-badge {
+  color: #c46a18 !important;
+  background: #fff3e8 !important;
+}
+
+.low-stock-list,
+.recent-orders-list,
 .recent-activity-list {
   display: flex;
   flex-direction: column;
+}
+
+.low-stock-item,
+.recent-order-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #e9edf4;
+}
+
+.low-stock-item:last-child,
+.recent-order-item:last-child {
+  border-bottom: none;
+}
+
+.product-icon,
+.order-icon {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.product-icon {
+  background: #fff3e8;
+  color: #df8735;
+}
+
+.order-icon {
+  background: #edf2ff;
+  color: #315ee7;
+}
+
+.product-details,
+.order-details {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.product-details strong,
+.order-details strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.product-details small,
+.order-details small {
+  color: #8993a5;
+  font-size: 11px;
+}
+
+.stock-details,
+.order-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.stock-details strong,
+.order-summary > strong {
+  font-size: 13px;
+}
+
+.stock-details small {
+  color: #df8735;
+  font-size: 10px;
+}
+
+.status-badge {
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.status-pending {
+  background: #fff3e8;
+  color: #c46a18;
+}
+
+.status-processing {
+  background: #edf2ff;
+  color: #315ee7;
+}
+
+.status-completed {
+  background: #eaf8ef;
+  color: #269b58;
+}
+
+.status-cancelled {
+  background: #fff0f0;
+  color: #c03939;
 }
 
 .recent-activity-item {
@@ -673,6 +949,11 @@ onMounted(fetchDashboard)
 .activity-role {
   background: #f3edff;
   color: #8055cc;
+}
+
+.activity-stock {
+  background: #fff3e8;
+  color: #c46a18;
 }
 
 .error-message {
