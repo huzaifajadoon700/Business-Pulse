@@ -1,11 +1,11 @@
 
 package com.businesspulse.demo.service;
 
-import com.businesspulse.demo.entity.Customer;
-import com.businesspulse.demo.entity.SalesOrder;
+import com.businesspulse.demo.dto.OrderItemRequest;
+import com.businesspulse.demo.dto.SalesOrderRequest;
+import com.businesspulse.demo.entity.*;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
-import com.businesspulse.demo.repository.CustomerRepository;
-import com.businesspulse.demo.repository.SalesOrderRepository;
+import com.businesspulse.demo.repository.*;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -15,229 +15,353 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
 public class SalesOrderService {
 
-    private static final Set<String> ALLOWED_STATUSES = Set.of(
-            "Pending",
-            "Processing",
-            "Completed",
-            "Cancelled"
-    );
+    private static final Set<String> ALLOWED_STATUSES =
+            Set.of("Pending", "Processing", "Completed", "Cancelled");
 
     private final SalesOrderRepository salesOrderRepository;
     private final CustomerRepository customerRepository;
+    private final ProductRepository productRepository;
+    private final InventoryMovementRepository movementRepository;
     private final ActivityLogService activityLogService;
 
     public SalesOrderService(
             SalesOrderRepository salesOrderRepository,
             CustomerRepository customerRepository,
+            ProductRepository productRepository,
+            InventoryMovementRepository movementRepository,
             ActivityLogService activityLogService) {
 
         this.salesOrderRepository = salesOrderRepository;
         this.customerRepository = customerRepository;
+        this.productRepository = productRepository;
+        this.movementRepository = movementRepository;
         this.activityLogService = activityLogService;
     }
 
     private String getCurrentUserEmail() {
-
-        Authentication authentication =
+        Authentication auth =
                 SecurityContextHolder.getContext().getAuthentication();
 
-        if (authentication != null && authentication.isAuthenticated()) {
-            return authentication.getName();
-        }
-
-        return "SYSTEM";
+        return auth != null && auth.isAuthenticated()
+                ? auth.getName()
+                : "SYSTEM";
     }
 
-    // Validate customer information
-    private Customer getCustomer(Long customerId) {
-
-        if (customerId == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Customer ID is required"
-            );
-        }
-
-        return customerRepository.findById(customerId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Customer not found with ID: " + customerId
-                        ));
-    }
-
-    // Validate order amount
-    private void validateAmount(BigDecimal amount) {
-
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Order amount must be greater than zero"
-            );
-        }
-    }
-
-    // Validate and normalize order status
-    private String validateStatus(String status) {
-
-        if (status == null || status.isBlank()) {
-            return "Pending";
-        }
-
-        String normalized = status.trim();
-
-        for (String allowedStatus : ALLOWED_STATUSES) {
-            if (allowedStatus.equalsIgnoreCase(normalized)) {
-                return allowedStatus;
-            }
-        }
-
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Invalid order status. Allowed statuses: Pending, Processing, Completed, Cancelled"
-        );
-    }
-
-    // Get all orders
     @Transactional(readOnly = true)
     public List<SalesOrder> getAllOrders() {
         return salesOrderRepository.findAll();
     }
 
-    // Get order by ID
     @Transactional(readOnly = true)
     public SalesOrder getOrderById(Long id) {
-
         return salesOrderRepository.findById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
-                                "Order not found with ID: " + id
-                        ));
+                                "Order not found with ID: " + id));
     }
 
-    // Get orders by customer
     @Transactional(readOnly = true)
     public List<SalesOrder> getOrdersByCustomer(Long customerId) {
-
-        if (customerId == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Customer ID is required"
-            );
-        }
-
         if (!customerRepository.existsById(customerId)) {
             throw new ResourceNotFoundException(
-                    "Customer not found with ID: " + customerId
-            );
+                    "Customer not found with ID: " + customerId);
         }
-
         return salesOrderRepository.findByCustomerId(customerId);
     }
 
-    // Create order
-    public SalesOrder createOrder(SalesOrder order) {
+    public SalesOrder createOrder(SalesOrderRequest request) {
+        Customer customer = customerRepository.findById(request.customerId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Customer not found with ID: " + request.customerId()));
 
-        if (order == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Order data is required"
-            );
-        }
-
-        if (order.getCustomer() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Customer information is required"
-            );
-        }
-
-        Long customerId = order.getCustomer().getId();
-
-        Customer customer = getCustomer(customerId);
-
-        validateAmount(order.getTotalAmount());
-
-        order.setStatus(validateStatus(order.getStatus()));
+        SalesOrder order = new SalesOrder();
         order.setCustomer(customer);
+        order.setOrderDate(request.orderDate() != null
+                ? request.orderDate() : java.time.LocalDate.now());
+        order.setNotes(request.notes());
 
-        SalesOrder savedOrder = salesOrderRepository.save(order);
+        // New orders always start as Pending.
+        order.setStatus("Pending");
+
+        replaceItems(order, request.items());
+        calculateTotal(order);
+
+        SalesOrder saved = salesOrderRepository.save(order);
 
         activityLogService.logActivity(
                 getCurrentUserEmail(),
                 "CREATE",
                 "ORDER",
-                savedOrder.getId(),
-                "Created order #" + savedOrder.getId()
-                        + " for customer: " + customer.getName()
-        );
+                saved.getId(),
+                "Created order #" + saved.getId()
+                        + " for customer: " + customer.getName());
 
-        return savedOrder;
+        return saved;
     }
+    public SalesOrder updateOrder(Long id, SalesOrderRequest request) {
+        SalesOrder order = getOrderById(id);
 
-    // Update order
-    public SalesOrder updateOrder(Long id, SalesOrder updatedOrder) {
+        String currentStatus = order.getStatus();
+        String requestedStatus = normalizeStatus(request.status());
 
-        if (updatedOrder == null) {
+        if ("Cancelled".equalsIgnoreCase(currentStatus)) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Order data is required"
-            );
+                    HttpStatus.CONFLICT,
+                    "Cancelled orders cannot be modified");
         }
 
-        if (updatedOrder.getCustomer() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Customer information is required"
-            );
+        // A completed order can only be cancelled.
+        if ("Completed".equalsIgnoreCase(currentStatus)) {
+            if (!"Cancelled".equals(requestedStatus)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Completed orders can only be cancelled");
+            }
+
+            restoreStock(order);
+            order.setStatus("Cancelled");
+            order.setNotes(request.notes());
+
+            SalesOrder saved = salesOrderRepository.save(order);
+
+            activityLogService.logActivity(
+                    getCurrentUserEmail(),
+                    "UPDATE",
+                    "ORDER",
+                    saved.getId(),
+                    "Cancelled completed order #" + saved.getId()
+                            + " and restored product stock");
+
+            return saved;
         }
 
-        SalesOrder existingOrder = getOrderById(id);
+        Customer customer = customerRepository.findById(request.customerId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Customer not found with ID: " + request.customerId()));
 
-        Long customerId = updatedOrder.getCustomer().getId();
+        order.setCustomer(customer);
 
-        Customer customer = getCustomer(customerId);
+        if (request.orderDate() != null) {
+            order.setOrderDate(request.orderDate());
+        }
 
-        validateAmount(updatedOrder.getTotalAmount());
+        order.setNotes(request.notes());
 
-        existingOrder.setCustomer(customer);
-        existingOrder.setOrderDate(updatedOrder.getOrderDate());
-        existingOrder.setTotalAmount(updatedOrder.getTotalAmount());
-        existingOrder.setStatus(validateStatus(updatedOrder.getStatus()));
-        existingOrder.setNotes(updatedOrder.getNotes());
+        replaceItems(order, request.items());
+        calculateTotal(order);
 
-        SalesOrder savedOrder = salesOrderRepository.save(existingOrder);
+        if ("Completed".equals(requestedStatus)) {
+            deductStock(order);
+        }
+
+        order.setStatus(requestedStatus);
+
+        SalesOrder saved = salesOrderRepository.save(order);
 
         activityLogService.logActivity(
                 getCurrentUserEmail(),
                 "UPDATE",
                 "ORDER",
-                savedOrder.getId(),
-                "Updated order #" + savedOrder.getId()
-                        + " for customer: " + customer.getName()
-        );
+                saved.getId(),
+                "Updated order #" + saved.getId()
+                        + " for customer: " + customer.getName());
 
-        return savedOrder;
+        return saved;
     }
 
-    // Delete order
-    public void deleteOrder(Long id) {
+    private void replaceItems(
+            SalesOrder order,
+            List<OrderItemRequest> requests) {
 
+        if (requests == null || requests.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "An order must contain at least one product");
+        }
+
+        Set<Long> productIds = new HashSet<>();
+
+        for (OrderItemRequest request : requests) {
+            if (!productIds.add(request.productId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Duplicate products are not allowed. Combine their quantities.");
+            }
+        }
+
+        order.clearItems();
+
+        BigDecimal total = BigDecimal.ZERO;
+
+        for (OrderItemRequest request : requests) {
+            if (request.quantity() == null || request.quantity() < 1) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Product quantity must be at least 1");
+            }
+
+            Product product = productRepository.findById(request.productId())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Product not found: " + request.productId()));
+
+            if (!Boolean.TRUE.equals(product.getActive())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Inactive product cannot be added: " + product.getName());
+            }
+
+            OrderItem item = new OrderItem();
+            item.setProduct(product);
+            item.setQuantity(request.quantity());
+            item.setUnitPrice(product.getPrice());
+
+            BigDecimal lineTotal = product.getPrice()
+                    .multiply(BigDecimal.valueOf(request.quantity()));
+
+            item.setLineTotal(lineTotal);
+            order.addItem(item);
+
+            total = total.add(lineTotal);
+        }
+
+        order.setTotalAmount(total);
+    }
+
+    private void calculateTotal(SalesOrder order) {
+        BigDecimal total = order.getItems().stream()
+                .map(OrderItem::getLineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        if (total.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Order total must be greater than zero");
+        }
+
+        order.setTotalAmount(total);
+    }
+
+    private void deductStock(SalesOrder order) {
+        List<OrderItem> items = order.getItems().stream()
+                .sorted(Comparator.comparing(
+                        item -> item.getProduct().getId()))
+                .toList();
+
+        for (OrderItem item : items) {
+            Product product = productRepository
+                    .findByIdForUpdate(item.getProduct().getId())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException("Product not found"));
+
+            int previous = product.getStockQuantity();
+            int quantity = item.getQuantity();
+
+            if (previous < quantity) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Insufficient stock for " + product.getName()
+                                + ". Available: " + previous
+                                + ", requested: " + quantity);
+            }
+
+            int updated = previous - quantity;
+            product.setStockQuantity(updated);
+            productRepository.save(product);
+
+            saveMovement(
+                    product,
+                    -quantity,
+                    previous,
+                    updated,
+                    "Stock deducted for completed order #" + order.getId());
+        }
+    }
+
+    private void restoreStock(SalesOrder order) {
+        List<OrderItem> items = order.getItems().stream()
+                .sorted(Comparator.comparing(
+                        item -> item.getProduct().getId()))
+                .toList();
+
+        for (OrderItem item : items) {
+            Product product = productRepository
+                    .findByIdForUpdate(item.getProduct().getId())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException("Product not found"));
+
+            int previous = product.getStockQuantity();
+            int updated = previous + item.getQuantity();
+
+            product.setStockQuantity(updated);
+            productRepository.save(product);
+
+            saveMovement(
+                    product,
+                    item.getQuantity(),
+                    previous,
+                    updated,
+                    "Stock restored after cancellation of order #" + order.getId());
+        }
+    }
+
+    private void saveMovement(
+            Product product,
+            int change,
+            int previous,
+            int updated,
+            String reason) {
+
+        InventoryMovement movement = new InventoryMovement();
+        movement.setProduct(product);
+        movement.setQuantityChange(change);
+        movement.setPreviousQuantity(previous);
+        movement.setNewQuantity(updated);
+        movement.setReason(reason);
+
+        movementRepository.save(movement);
+    }
+
+    private String normalizeStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return "Pending";
+        }
+
+        for (String allowed : ALLOWED_STATUSES) {
+            if (allowed.equalsIgnoreCase(status.trim())) {
+                return allowed;
+            }
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid order status");
+    }
+
+    public void deleteOrder(Long id) {
         SalesOrder order = getOrderById(id);
+
+        if ("Completed".equalsIgnoreCase(order.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Completed orders cannot be deleted. Cancel the order to restore stock.");
+        }
 
         activityLogService.logActivity(
                 getCurrentUserEmail(),
                 "DELETE",
                 "ORDER",
                 order.getId(),
-                "Deleted order #" + order.getId()
-        );
+                "Deleted order #" + order.getId());
 
         salesOrderRepository.delete(order);
     }

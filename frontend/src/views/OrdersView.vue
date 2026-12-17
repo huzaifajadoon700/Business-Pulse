@@ -1,17 +1,20 @@
 
+
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import {
   ShoppingCart, Plus, Search, RefreshCw, Eye,
   Pencil, Trash2, X, CalendarDays, User,
-  Wallet, FileText
+  Wallet, FileText, Minus, Package
 } from 'lucide-vue-next'
 
 import api from '../services/api'
 
 const orders = ref([])
 const customers = ref([])
+const products = ref([])
 const loading = ref(false)
+const saving = ref(false)
 const error = ref('')
 const searchQuery = ref('')
 const statusFilter = ref('All')
@@ -25,9 +28,9 @@ const selectedOrder = ref(null)
 const form = ref({
   customerId: '',
   orderDate: new Date().toISOString().split('T')[0],
-  totalAmount: '',
   status: 'Pending',
-  notes: ''
+  notes: '',
+  items: []
 })
 
 const statuses = ['Pending', 'Processing', 'Completed', 'Cancelled']
@@ -37,6 +40,7 @@ const filteredOrders = computed(() => {
 
   return orders.value.filter(order => {
     const customerName = order.customer?.name?.toLowerCase() || ''
+
     const matchesSearch =
       !query ||
       String(order.id).includes(query) ||
@@ -57,29 +61,61 @@ const totalOrderValue = computed(() =>
   )
 )
 
+const formTotal = computed(() =>
+  form.value.items.reduce((total, item) => {
+    const product = getProduct(item.productId)
+    return total + Number(product?.price || 0) * Number(item.quantity || 0)
+  }, 0)
+)
+
 function formatCurrency(amount) {
   return new Intl.NumberFormat('en-PK', {
     style: 'currency',
     currency: 'PKR',
-    maximumFractionDigits: 0
+    maximumFractionDigits: 2
   }).format(Number(amount || 0))
 }
 
 function formatDate(date) {
   if (!date) return 'N/A'
 
-  return new Date(date + 'T00:00:00').toLocaleDateString(
-    'en-PK',
-    {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    }
-  )
+  return new Date(date + 'T00:00:00').toLocaleDateString('en-PK', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  })
 }
 
 function statusClass(status) {
   return status?.toLowerCase() || 'pending'
+}
+
+function getProduct(productId) {
+  return products.value.find(p => Number(p.id) === Number(productId))
+}
+
+function getOrderItems(order) {
+  return order?.items || []
+}
+
+function getItemProductId(item) {
+  return item.product?.id ?? item.productId ?? ''
+}
+
+function getItemProductName(item) {
+  return item.product?.name || item.productName || 'Product'
+}
+
+function getItemSku(item) {
+  return item.product?.sku || item.sku || ''
+}
+
+function getItemPrice(item) {
+  return Number(item.unitPrice ?? item.product?.price ?? 0)
+}
+
+function getItemTotal(item) {
+  return Number(item.lineTotal ?? getItemPrice(item) * Number(item.quantity || 0))
 }
 
 async function fetchData() {
@@ -87,16 +123,20 @@ async function fetchData() {
   error.value = ''
 
   try {
-    const [ordersResponse, customersResponse] = await Promise.all([
-      api.get('/orders'),
-      api.get('/customers')
-    ])
+    const [ordersResponse, customersResponse, productsResponse] =
+      await Promise.all([
+        api.get('/orders'),
+        api.get('/customers'),
+        api.get('/products/active')
+      ])
 
     orders.value = ordersResponse.data
     customers.value = customersResponse.data
+    products.value = productsResponse.data
   } catch (err) {
     console.error(err)
-    error.value = 'Unable to load orders or customers.'
+    error.value = err.response?.data?.message ||
+      'Unable to load orders, customers or products.'
   } finally {
     loading.value = false
   }
@@ -106,16 +146,49 @@ function resetForm() {
   form.value = {
     customerId: '',
     orderDate: new Date().toISOString().split('T')[0],
-    totalAmount: '',
     status: 'Pending',
-    notes: ''
+    notes: '',
+    items: []
   }
 }
 
 function openAddModal() {
   editingOrder.value = null
   resetForm()
+  error.value = ''
   showFormModal.value = true
+}
+
+function addItem() {
+  form.value.items.push({
+    productId: '',
+    quantity: 1
+  })
+}
+
+function removeItem(index) {
+  form.value.items.splice(index, 1)
+}
+
+function updateProduct(index, productId) {
+  form.value.items[index].productId = productId
+}
+
+function changeQuantity(item, amount) {
+  const product = getProduct(item.productId)
+  const maxStock = Number(product?.stockQuantity || 0)
+
+  const nextQuantity = Number(item.quantity || 1) + amount
+
+  if (nextQuantity < 1) return
+
+  if (nextQuantity > maxStock) {
+    error.value = `Only ${maxStock} units available for ${product?.name || 'this product'}.`
+    return
+  }
+
+  error.value = ''
+  item.quantity = nextQuantity
 }
 
 function openEditModal(order) {
@@ -124,11 +197,15 @@ function openEditModal(order) {
   form.value = {
     customerId: order.customer?.id || '',
     orderDate: order.orderDate || '',
-    totalAmount: order.totalAmount || '',
     status: order.status || 'Pending',
-    notes: order.notes || ''
+    notes: order.notes || '',
+    items: getOrderItems(order).map(item => ({
+      productId: String(getItemProductId(item)),
+      quantity: Number(item.quantity || 1)
+    }))
   }
 
+  error.value = ''
   showDetailsModal.value = false
   showFormModal.value = true
 }
@@ -136,20 +213,59 @@ function openEditModal(order) {
 function closeFormModal() {
   showFormModal.value = false
   editingOrder.value = null
+  error.value = ''
+}
+
+function validateForm() {
+  if (!form.value.customerId) {
+    error.value = 'Please select a customer.'
+    return false
+  }
+
+  if (!form.value.items.length) {
+    error.value = 'Please add at least one product.'
+    return false
+  }
+
+  for (const item of form.value.items) {
+    const product = getProduct(item.productId)
+
+    if (!product) {
+      error.value = 'Please select a valid product for every order item.'
+      return false
+    }
+
+    if (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) {
+      error.value = 'Product quantity must be at least 1.'
+      return false
+    }
+
+    if (Number(item.quantity) > Number(product.stockQuantity || 0)) {
+      error.value = `Insufficient stock for ${product.name}. Available: ${product.stockQuantity}.`
+      return false
+    }
+  }
+
+  return true
 }
 
 async function saveOrder() {
   error.value = ''
 
+  if (!validateForm()) return
+
   const payload = {
-    customer: {
-      id: Number(form.value.customerId)
-    },
+    customerId: Number(form.value.customerId),
     orderDate: form.value.orderDate,
-    totalAmount: Number(form.value.totalAmount),
     status: form.value.status,
-    notes: form.value.notes
+    notes: form.value.notes,
+    items: form.value.items.map(item => ({
+      productId: Number(item.productId),
+      quantity: Number(item.quantity)
+    }))
   }
+
+  saving.value = true
 
   try {
     if (editingOrder.value) {
@@ -164,7 +280,9 @@ async function saveOrder() {
     console.error(err)
     error.value =
       err.response?.data?.message ||
-      'Unable to save order. Please check the information.'
+      'Unable to save order. Please check product availability and order details.'
+  } finally {
+    saving.value = false
   }
 }
 
@@ -190,7 +308,7 @@ async function deleteOrder(order) {
     await fetchData()
   } catch (err) {
     console.error(err)
-    error.value = 'Unable to delete order.'
+    error.value = err.response?.data?.message || 'Unable to delete order.'
   }
 }
 
@@ -200,17 +318,16 @@ onMounted(fetchData)
 <template>
   <div class="orders-page">
 
-    <!-- Page Header -->
     <div class="page-header">
       <div>
         <h1>Orders</h1>
-        <p>Manage and track your business orders.</p>
+        <p>Manage sales orders, products and stock workflow.</p>
       </div>
 
       <button
         class="primary-btn"
         @click="openAddModal"
-        :disabled="customers.length === 0"
+        :disabled="customers.length === 0 || products.length === 0"
       >
         <Plus :size="18" />
         Add Order
@@ -221,7 +338,10 @@ onMounted(fetchData)
       Add at least one customer before creating an order.
     </div>
 
-    <!-- Statistics -->
+    <div v-if="products.length === 0 && !loading" class="info-message">
+      Add active products before creating an order.
+    </div>
+
     <div class="stats-grid">
       <div class="stats-card">
         <div class="stats-icon blue">
@@ -256,7 +376,6 @@ onMounted(fetchData)
       </div>
     </div>
 
-    <!-- Toolbar -->
     <div class="toolbar">
       <div class="search-box">
         <Search :size="18" />
@@ -268,20 +387,12 @@ onMounted(fetchData)
 
       <select v-model="statusFilter" class="status-filter">
         <option value="All">All Statuses</option>
-        <option
-          v-for="status in statuses"
-          :key="status"
-          :value="status"
-        >
+        <option v-for="status in statuses" :key="status" :value="status">
           {{ status }}
         </option>
       </select>
 
-      <button
-        class="refresh-btn"
-        @click="fetchData"
-        :disabled="loading"
-      >
+      <button class="refresh-btn" @click="fetchData" :disabled="loading">
         <RefreshCw :size="17" />
         Refresh
       </button>
@@ -291,16 +402,12 @@ onMounted(fetchData)
       {{ error }}
     </div>
 
-    <!-- Orders Table -->
     <div class="table-container">
       <div v-if="loading" class="state-message">
         Loading orders...
       </div>
 
-      <div
-        v-else-if="filteredOrders.length === 0"
-        class="state-message"
-      >
+      <div v-else-if="filteredOrders.length === 0" class="state-message">
         <ShoppingCart :size="35" />
         <h3>No orders found</h3>
         <p>Create an order or change your search filters.</p>
@@ -311,6 +418,7 @@ onMounted(fetchData)
           <tr>
             <th>Order ID</th>
             <th>Customer</th>
+            <th>Products</th>
             <th>Order Date</th>
             <th>Amount</th>
             <th>Status</th>
@@ -320,9 +428,7 @@ onMounted(fetchData)
 
         <tbody>
           <tr v-for="order in filteredOrders" :key="order.id">
-            <td>
-              <strong>#{{ order.id }}</strong>
-            </td>
+            <td><strong>#{{ order.id }}</strong></td>
 
             <td>
               <div class="customer-cell">
@@ -334,6 +440,10 @@ onMounted(fetchData)
                   <span>{{ order.customer?.email || '' }}</span>
                 </div>
               </div>
+            </td>
+
+            <td>
+              {{ getOrderItems(order).length }} item(s)
             </td>
 
             <td>{{ formatDate(order.orderDate) }}</td>
@@ -350,27 +460,18 @@ onMounted(fetchData)
 
             <td>
               <div class="actions">
-                <button
-                  class="action-btn view-btn"
-                  title="View order"
-                  @click="openDetailsModal(order)"
-                >
+                <button class="action-btn view-btn" title="View order"
+                  @click="openDetailsModal(order)">
                   <Eye :size="17" />
                 </button>
 
-                <button
-                  class="action-btn edit-btn"
-                  title="Edit order"
-                  @click="openEditModal(order)"
-                >
+                <button class="action-btn edit-btn" title="Edit order"
+                  @click="openEditModal(order)">
                   <Pencil :size="17" />
                 </button>
 
-                <button
-                  class="action-btn delete-btn"
-                  title="Delete order"
-                  @click="deleteOrder(order)"
-                >
+                <button class="action-btn delete-btn" title="Delete order"
+                  @click="deleteOrder(order)">
                   <Trash2 :size="17" />
                 </button>
               </div>
@@ -380,17 +481,13 @@ onMounted(fetchData)
       </table>
     </div>
 
-    <!-- Add / Edit Modal -->
-    <div
-      v-if="showFormModal"
-      class="modal-overlay"
-      @click.self="closeFormModal"
-    >
-      <div class="modal">
+    <!-- Create / Edit Order -->
+    <div v-if="showFormModal" class="modal-overlay" @click.self="closeFormModal">
+      <div class="modal order-modal">
         <div class="modal-header">
           <div>
             <h2>{{ editingOrder ? 'Edit Order' : 'Create Order' }}</h2>
-            <p>Enter the order information below.</p>
+            <p>Add customer and products to this order.</p>
           </div>
 
           <button class="close-btn" @click="closeFormModal">
@@ -404,11 +501,8 @@ onMounted(fetchData)
             <label>Customer *</label>
             <select v-model="form.customerId" required>
               <option value="" disabled>Select customer</option>
-              <option
-                v-for="customer in customers"
-                :key="customer.id"
-                :value="customer.id"
-              >
+              <option v-for="customer in customers" :key="customer.id"
+                :value="customer.id">
                 {{ customer.name }} ({{ customer.email }})
               </option>
             </select>
@@ -416,77 +510,143 @@ onMounted(fetchData)
 
           <div class="form-group">
             <label>Order Date *</label>
-            <input
-              v-model="form.orderDate"
-              type="date"
-              required
-            />
-          </div>
-
-          <div class="form-group">
-            <label>Total Amount (PKR) *</label>
-            <input
-              v-model.number="form.totalAmount"
-              type="number"
-              min="0.01"
-              step="0.01"
-              placeholder="Enter amount"
-              required
-            />
+            <input v-model="form.orderDate" type="date" required />
           </div>
 
           <div class="form-group">
             <label>Order Status *</label>
             <select v-model="form.status" required>
-              <option
-                v-for="status in statuses"
-                :key="status"
-                :value="status"
-              >
+              <option v-for="status in statuses" :key="status" :value="status">
                 {{ status }}
               </option>
             </select>
           </div>
 
+          <div class="items-heading">
+            <div>
+              <h3>Order Products</h3>
+              <p>Add one or more products.</p>
+            </div>
+
+            <button type="button" class="refresh-btn" @click="addItem">
+              <Plus :size="16" />
+              Add Product
+            </button>
+          </div>
+
+          <div v-if="form.items.length === 0" class="empty-items">
+            <Package :size="28" />
+            <p>No products added yet.</p>
+          </div>
+
+          <div v-for="(item, index) in form.items" :key="index" class="order-item">
+            <div class="item-top">
+              <strong>Product {{ index + 1 }}</strong>
+              <button type="button" class="remove-item-btn"
+                @click="removeItem(index)">
+                <Trash2 :size="16" />
+                Remove
+              </button>
+            </div>
+
+            <div class="form-group">
+              <label>Select Product *</label>
+              <select
+                :value="item.productId"
+                @change="updateProduct(index, $event.target.value)"
+                required
+              >
+                <option value="" disabled>Select product</option>
+                <option
+                  v-for="product in products"
+                  :key="product.id"
+                  :value="String(product.id)"
+                  :disabled="Number(product.stockQuantity) <= 0"
+                >
+                  {{ product.name }} — {{ product.sku }}
+                  (Stock: {{ product.stockQuantity }})
+                </option>
+              </select>
+            </div>
+
+            <div v-if="getProduct(item.productId)" class="item-product-info">
+              <div>
+                <span>Unit Price</span>
+                <strong>{{ formatCurrency(getProduct(item.productId).price) }}</strong>
+              </div>
+
+              <div>
+                <span>Available Stock</span>
+                <strong>{{ getProduct(item.productId).stockQuantity }}</strong>
+              </div>
+            </div>
+
+            <div class="quantity-row">
+              <label>Quantity</label>
+
+              <div class="quantity-control">
+                <button type="button"
+                  @click="changeQuantity(item, -1)">
+                  <Minus :size="15" />
+                </button>
+
+                <input
+                  v-model.number="item.quantity"
+                  type="number"
+                  min="1"
+                  :max="getProduct(item.productId)?.stockQuantity || 1"
+                  required
+                />
+
+                <button type="button"
+                  @click="changeQuantity(item, 1)">
+                  <Plus :size="15" />
+                </button>
+              </div>
+            </div>
+
+            <div class="item-subtotal" v-if="getProduct(item.productId)">
+              Subtotal:
+              <strong>
+                {{ formatCurrency(getProduct(item.productId).price * Number(item.quantity || 0)) }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="order-total">
+            <span>Estimated Order Total</span>
+            <strong>{{ formatCurrency(formTotal) }}</strong>
+          </div>
+
           <div class="form-group">
             <label>Notes</label>
-            <textarea
-              v-model="form.notes"
-              rows="3"
-              placeholder="Additional order information..."
-            ></textarea>
+            <textarea v-model="form.notes" rows="3"
+              placeholder="Additional order information..."></textarea>
           </div>
 
           <p v-if="error" class="form-error">{{ error }}</p>
 
           <div class="modal-actions">
-            <button
-              type="button"
-              class="cancel-btn"
-              @click="closeFormModal"
-            >
+            <button type="button" class="cancel-btn" @click="closeFormModal">
               Cancel
             </button>
 
-            <button type="submit" class="primary-btn">
-              {{ editingOrder ? 'Update Order' : 'Create Order' }}
+            <button type="submit" class="primary-btn" :disabled="saving">
+              {{ saving ? 'Saving...' : editingOrder ? 'Update Order' : 'Create Order' }}
             </button>
           </div>
         </form>
       </div>
     </div>
 
-    <!-- Order Details Modal -->
-    <div
-      v-if="showDetailsModal && selectedOrder"
-      class="modal-overlay"
-      @click.self="closeDetailsModal"
-    >
+    <!-- Order Details -->
+    <div v-if="showDetailsModal && selectedOrder"
+      class="modal-overlay" @click.self="closeDetailsModal">
       <div class="modal details-modal">
         <div class="modal-header">
           <div>
             <h2>Order #{{ selectedOrder.id }}</h2>
-            <p>Order information and customer details.</p>
+            <p>Order information and product breakdown.</p>
           </div>
 
           <button class="close-btn" @click="closeDetailsModal">
@@ -512,14 +672,6 @@ onMounted(fetchData)
           </div>
 
           <div class="detail-item">
-            <Wallet :size="19" />
-            <div>
-              <span>Total Amount</span>
-              <strong>{{ formatCurrency(selectedOrder.totalAmount) }}</strong>
-            </div>
-          </div>
-
-          <div class="detail-item">
             <ShoppingCart :size="19" />
             <div>
               <span>Status</span>
@@ -536,15 +688,36 @@ onMounted(fetchData)
           </div>
         </div>
 
-        <div class="modal-actions">
-          <button class="cancel-btn" @click="closeDetailsModal">
-            Close
-          </button>
+        <h3 class="details-items-heading">Order Items</h3>
 
-          <button
-            class="primary-btn"
-            @click="openEditModal(selectedOrder)"
-          >
+        <div v-if="getOrderItems(selectedOrder).length" class="details-items">
+          <div v-for="(item, index) in getOrderItems(selectedOrder)"
+            :key="item.id || index" class="details-product-row">
+            <div>
+              <strong>{{ getItemProductName(item) }}</strong>
+              <span>{{ getItemSku(item) }}</span>
+              <span>
+                {{ item.quantity }} × {{ formatCurrency(getItemPrice(item)) }}
+              </span>
+            </div>
+
+            <strong>{{ formatCurrency(getItemTotal(item)) }}</strong>
+          </div>
+        </div>
+
+        <div v-else class="empty-items">
+          No product details available for this historical order.
+        </div>
+
+        <div class="order-total">
+          <span>Grand Total</span>
+          <strong>{{ formatCurrency(selectedOrder.totalAmount) }}</strong>
+        </div>
+
+        <div class="modal-actions">
+          <button class="cancel-btn" @click="closeDetailsModal">Close</button>
+
+          <button class="primary-btn" @click="openEditModal(selectedOrder)">
             <Pencil :size="16" />
             Edit Order
           </button>
@@ -1007,4 +1180,193 @@ td {
     width: 100%;
   }
 }
+
+.order-modal {
+  max-width: 650px;
+}
+
+.items-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 25px 0 15px;
+}
+
+.items-heading h3,
+.details-items-heading {
+  margin: 0 0 5px;
+  font-size: 16px;
+  color: #1e293b;
+}
+
+.items-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.order-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 15px;
+  margin-bottom: 13px;
+  background: #f8fafc;
+}
+
+.item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.remove-item-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: #fef2f2;
+  color: #dc2626;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.item-product-info {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 10px;
+  background: white;
+  border-radius: 7px;
+  margin-bottom: 15px;
+}
+
+.item-product-info div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.item-product-info span,
+.quantity-row label {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.item-product-info strong {
+  font-size: 13px;
+}
+
+.quantity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.quantity-control {
+  display: flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  overflow: hidden;
+  background: white;
+}
+
+.quantity-control button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: #f1f5f9;
+  cursor: pointer;
+}
+
+.quantity-control input {
+  width: 55px;
+  text-align: center;
+  border: none;
+  outline: none;
+  padding: 7px 2px;
+}
+
+.item-subtotal {
+  text-align: right;
+  margin-top: 12px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.item-subtotal strong {
+  color: #1e293b;
+  margin-left: 5px;
+}
+
+.order-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #eff6ff;
+  padding: 16px;
+  border-radius: 8px;
+  margin: 18px 0;
+  color: #1e40af;
+}
+
+.order-total strong {
+  font-size: 19px;
+}
+
+.empty-items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 25px;
+  color: #64748b;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.details-items-heading {
+  margin: 20px 0 12px;
+}
+
+.details-items {
+  display: grid;
+  gap: 10px;
+}
+
+.details-product-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.details-product-row div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.details-product-row span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.details-product-row > strong {
+  white-space: nowrap;
+  color: #1e293b;
+}
+
 </style>
