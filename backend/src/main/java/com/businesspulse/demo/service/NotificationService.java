@@ -38,6 +38,24 @@ public class NotificationService {
         repository.save(notification);
     }
 
+    public void createOrderStatusNotification(
+            Long orderId,
+            String previousStatus,
+            String newStatus
+    ) {
+        String oldStatus = previousStatus != null
+                ? previousStatus
+                : "Unknown";
+
+        create(
+                "Order Status Updated",
+                "Order #" + orderId + " status changed from "
+                        + oldStatus + " to " + newStatus + ".",
+                "ORDER",
+                orderId
+        );
+    }
+
     public void createLowStockAlert(Product product) {
 
         if (product.getStockQuantity() == null
@@ -91,7 +109,8 @@ public class NotificationService {
     }
 
     public void markAllAsRead() {
-        List<Notification> unread = repository.findByReadFalseOrderByCreatedAtDesc();
+        List<Notification> unread =
+                repository.findByReadFalseOrderByCreatedAtDesc();
 
         unread.forEach(notification -> notification.setRead(true));
 

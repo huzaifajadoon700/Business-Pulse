@@ -16,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -104,7 +103,6 @@ public class SalesOrderService {
 
         SalesOrder saved = salesOrderRepository.save(order);
 
-        // Create notification for a newly created order.
         notificationService.create(
                 "New Order Created",
                 "Order #" + saved.getId() + " has been created.",
@@ -151,6 +149,12 @@ public class SalesOrderService {
 
             SalesOrder saved = salesOrderRepository.save(order);
 
+            notificationService.createOrderStatusNotification(
+                    saved.getId(),
+                    currentStatus,
+                    "Cancelled"
+            );
+
             activityLogService.logActivity(
                     getCurrentUserEmail(),
                     "UPDATE",
@@ -185,6 +189,17 @@ public class SalesOrderService {
         order.setStatus(requestedStatus);
 
         SalesOrder saved = salesOrderRepository.save(order);
+
+        // Notify only when the status actually changes.
+        if (currentStatus == null ||
+                !currentStatus.equalsIgnoreCase(requestedStatus)) {
+
+            notificationService.createOrderStatusNotification(
+                    saved.getId(),
+                    currentStatus,
+                    requestedStatus
+            );
+        }
 
         activityLogService.logActivity(
                 getCurrentUserEmail(),
@@ -302,7 +317,6 @@ public class SalesOrderService {
             product.setStockQuantity(updated);
             productRepository.save(product);
 
-            // Generate low-stock notification after stock deduction.
             notificationService.createLowStockAlert(product);
 
             saveMovement(
