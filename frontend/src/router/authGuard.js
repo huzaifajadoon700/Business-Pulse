@@ -1,38 +1,43 @@
-export function requireAuth(to, from, next) {
-  const token = localStorage.getItem('token')
-
-  if (token) {
-    next()
-  } else {
-    next('/login')
-  }
-}
-
-export function guestOnly(to, from, next) {
-  const token = localStorage.getItem('token')
-
-  if (token) {
-    next('/')
-  } else {
-    next()
-  }
-}
-export function requireAdmin(to, from, next) {
-  const token = localStorage.getItem('token')
-
-  let user = null
-
+function getStoredUser() {
   try {
-    user = JSON.parse(localStorage.getItem('user'))
+    const storedUser = localStorage.getItem('user')
+    return storedUser ? JSON.parse(storedUser) : null
   } catch {
-    user = null
+    return null
   }
+}
+
+export function requireAuth() {
+  const token = localStorage.getItem('token')
 
   if (!token) {
-    next('/login')
-  } else if (user?.role?.toUpperCase() === 'ADMIN') {
-    next()
-  } else {
-    next('/')
+    return '/login'
   }
+
+  return true
+}
+
+export function guestOnly() {
+  const token = localStorage.getItem('token')
+
+  if (token) {
+    return '/'
+  }
+
+  return true
+}
+
+export function requireAdmin() {
+  const token = localStorage.getItem('token')
+  const user = getStoredUser()
+
+  if (!token) {
+    return '/login'
+  }
+
+  if (user?.role?.toUpperCase() !== 'ADMIN') {
+    return '/'
+  }
+
+  return true
 }
