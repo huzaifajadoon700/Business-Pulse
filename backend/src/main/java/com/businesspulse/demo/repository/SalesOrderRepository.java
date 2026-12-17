@@ -15,7 +15,6 @@ import java.util.Optional;
 @Repository
 public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
 
-    // Fetch orders with customer, items, products and product categories
     @EntityGraph(attributePaths = {
             "customer",
             "items",
@@ -25,7 +24,6 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     @Override
     List<SalesOrder> findAll();
 
-    // Fetch a single order with all related data
     @EntityGraph(attributePaths = {
             "customer",
             "items",
@@ -35,7 +33,6 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     @Override
     Optional<SalesOrder> findById(Long id);
 
-    // Fetch orders by customer with all related data
     @EntityGraph(attributePaths = {
             "customer",
             "items",
@@ -44,20 +41,24 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     })
     List<SalesOrder> findByCustomerId(Long customerId);
 
-    // Find orders by status
+    @EntityGraph(attributePaths = {
+            "customer",
+            "items",
+            "items.product",
+            "items.product.category"
+    })
+    List<SalesOrder> findTop5ByOrderByOrderDateDescIdDesc();
+
     List<SalesOrder> findByStatusIgnoreCase(String status);
 
-    // Count orders by status
     long countByStatusIgnoreCase(String status);
 
-    // Calculate total value of all orders
     @Query("""
             SELECT COALESCE(SUM(o.totalAmount), 0)
             FROM SalesOrder o
             """)
     BigDecimal getTotalOrderValue();
 
-    // Calculate total order value by status
     @Query("""
             SELECT COALESCE(SUM(o.totalAmount), 0)
             FROM SalesOrder o
@@ -65,7 +66,6 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
             """)
     BigDecimal getTotalAmountByStatus(@Param("status") String status);
 
-    // Count orders grouped by status
     @Query("""
             SELECT o.status, COUNT(o.id)
             FROM SalesOrder o
@@ -74,23 +74,23 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
             """)
     List<Object[]> countOrdersByStatus();
 
-    // Get top customers by order value
     @Query("""
             SELECT c.id, c.name, c.email,
                    COUNT(o.id),
                    COALESCE(SUM(o.totalAmount), 0)
             FROM SalesOrder o
             JOIN o.customer c
+            WHERE LOWER(o.status) <> 'cancelled'
             GROUP BY c.id, c.name, c.email
             ORDER BY SUM(o.totalAmount) DESC
             """)
     List<Object[]> getTopCustomersByOrderValue();
 
-    // Get monthly order counts
     @Query(value = """
             SELECT TO_CHAR(order_date, 'YYYY-MM') AS month,
                    COUNT(*) AS total
             FROM orders
+            WHERE LOWER(status) <> 'cancelled'
             GROUP BY TO_CHAR(order_date, 'YYYY-MM')
             ORDER BY month
             """, nativeQuery = true)

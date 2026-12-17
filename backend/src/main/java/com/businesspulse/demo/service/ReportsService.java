@@ -19,7 +19,6 @@ public class ReportsService {
         this.salesOrderRepository = salesOrderRepository;
     }
 
-    // Overall order statistics
     public Map<String, Object> getSummary() {
 
         long totalOrders = salesOrderRepository.count();
@@ -30,19 +29,19 @@ public class ReportsService {
         BigDecimal totalRevenue =
                 salesOrderRepository.getTotalAmountByStatus("Completed");
 
-        return Map.of(
-                "totalOrders", totalOrders,
-                "totalOrderValue", totalOrderValue,
-                "totalRevenue", totalRevenue
-        );
+        Map<String, Object> response = new LinkedHashMap<>();
+
+        response.put("totalOrders", totalOrders);
+        response.put("totalOrderValue", totalOrderValue);
+        response.put("totalRevenue", totalRevenue);
+
+        return response;
     }
 
-    // Orders grouped by status
     public List<Map<String, Object>> getOrdersByStatus() {
 
         Map<String, Long> statusCounts = new LinkedHashMap<>();
 
-        // Include statuses even when their count is zero
         statusCounts.put("Pending", 0L);
         statusCounts.put("Processing", 0L);
         statusCounts.put("Completed", 0L);
@@ -52,7 +51,6 @@ public class ReportsService {
                 salesOrderRepository.countOrdersByStatus();
 
         for (Object[] row : results) {
-
             String status = String.valueOf(row[0]);
             Long count = ((Number) row[1]).longValue();
 
@@ -68,7 +66,6 @@ public class ReportsService {
                 .toList();
     }
 
-    // Top customers by order value
     public List<Map<String, Object>> getTopCustomers() {
 
         return salesOrderRepository.getTopCustomersByOrderValue()
@@ -83,7 +80,6 @@ public class ReportsService {
                 .toList();
     }
 
-    // Monthly order trends
     public List<Map<String, Object>> getMonthlyOrderTrends() {
 
         return salesOrderRepository.getMonthlyOrderCounts()
