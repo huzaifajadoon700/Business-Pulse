@@ -4,6 +4,9 @@ package com.businesspulse.demo.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +24,9 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // Common error response structure
+    private static final Logger log =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     private Map<String, Object> createErrorResponse(
             HttpStatus status,
             String message,
@@ -38,7 +43,6 @@ public class GlobalExceptionHandler {
         return response;
     }
 
-    // Handle resource not found (404)
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNotFound(
             ResourceNotFoundException ex,
@@ -52,7 +56,6 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-    // Handle request validation errors (400)
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(
             MethodArgumentNotValidException ex,
@@ -78,7 +81,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(response);
     }
 
-    // Handle constraint validation errors (400)
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Map<String, Object>> handleConstraintViolation(
             ConstraintViolationException ex,
@@ -92,7 +94,6 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-    // Handle invalid JSON or request body (400)
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidRequestBody(
             HttpMessageNotReadableException ex,
@@ -106,13 +107,14 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-    // Handle service-level HTTP errors
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, Object>> handleResponseStatus(
             ResponseStatusException ex,
             HttpServletRequest request) {
 
-        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        HttpStatus status = HttpStatus.valueOf(
+                ex.getStatusCode().value()
+        );
 
         return ResponseEntity.status(status)
                 .body(createErrorResponse(
@@ -124,11 +126,13 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-    // Handle duplicate records and database constraint violations (409)
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrity(
             DataIntegrityViolationException ex,
             HttpServletRequest request) {
+
+        log.error("Database integrity violation at {}",
+                request.getRequestURI(), ex);
 
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(createErrorResponse(
@@ -138,7 +142,6 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-    // Handle unsupported HTTP methods (405)
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<Map<String, Object>> handleMethodNotSupported(
             HttpRequestMethodNotSupportedException ex,
@@ -152,11 +155,18 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-    // Handle unexpected errors (500)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneralException(
             Exception ex,
             HttpServletRequest request) {
+
+        // Print the actual exception and complete stack trace.
+        log.error(
+                "Unexpected error at {}: {}",
+                request.getRequestURI(),
+                ex.getMessage(),
+                ex
+        );
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(createErrorResponse(

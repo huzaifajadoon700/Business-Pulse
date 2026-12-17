@@ -15,7 +15,8 @@ public interface PurchaseOrderRepository
     @EntityGraph(attributePaths = {
             "supplier",
             "items",
-            "items.product"
+            "items.product",
+            "items.product.category"
     })
     List<PurchaseOrder> findAll();
 
@@ -23,7 +24,8 @@ public interface PurchaseOrderRepository
     @EntityGraph(attributePaths = {
             "supplier",
             "items",
-            "items.product"
+            "items.product",
+            "items.product.category"
     })
     Optional<PurchaseOrder> findById(Long id);
 }
