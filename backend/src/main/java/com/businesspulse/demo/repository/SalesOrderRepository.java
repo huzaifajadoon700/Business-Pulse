@@ -106,4 +106,18 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
         ORDER BY month
         """, nativeQuery = true)
     List<Object[]> getMonthlySalesRevenue();
+    @Query("""
+        SELECT p.id,
+               p.name,
+               p.sku,
+               SUM(i.quantity),
+               SUM(i.lineTotal)
+        FROM OrderItem i
+        JOIN i.order o
+        JOIN i.product p
+        WHERE LOWER(o.status) = 'completed'
+        GROUP BY p.id, p.name, p.sku
+        ORDER BY SUM(i.quantity) DESC
+        """)
+    List<Object[]> getBestSellingProducts();
 }

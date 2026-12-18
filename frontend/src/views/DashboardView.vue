@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   ClipboardList,
   ArrowRight,
+  Trophy,
 } from 'lucide-vue-next'
 import {
   Chart as ChartJS,
@@ -53,6 +54,8 @@ const dashboard = ref({
 })
 
 const salaryByDepartment = ref([])
+const topCustomers = ref([])
+const bestSellingProducts = ref([])
 const recentActivities = ref([])
 
 const isAdmin = computed(() => user.value?.role === 'ADMIN')
@@ -88,6 +91,7 @@ async function fetchDashboard() {
   error.value = ''
 
   try {
+    // Dashboard summary and salary analytics
     const [summaryResponse, salaryResponse] = await Promise.all([
       api.get('/dashboard/summary'),
       api.get('/dashboard/salary-by-department'),
@@ -99,6 +103,8 @@ async function fetchDashboard() {
     }
 
     salaryByDepartment.value = salaryResponse.data || []
+
+    // Monthly sales vs purchases performance
     try {
       const monthlyResponse = await api.get('/dashboard/monthly-performance')
       monthlyPerformance.value = monthlyResponse.data || []
@@ -106,6 +112,26 @@ async function fetchDashboard() {
       console.error('Unable to load monthly performance:', monthlyError)
       monthlyPerformance.value = []
     }
+
+    // Top customers
+    try {
+      const customersResponse = await api.get('/dashboard/top-customers')
+      topCustomers.value = customersResponse.data || []
+    } catch (customerError) {
+      console.error('Unable to load top customers:', customerError)
+      topCustomers.value = []
+    }
+
+    // Best-selling products
+    try {
+      const productsResponse = await api.get('/dashboard/best-selling-products')
+      bestSellingProducts.value = productsResponse.data || []
+    } catch (productError) {
+      console.error('Unable to load best-selling products:', productError)
+      bestSellingProducts.value = []
+    }
+
+    // Recent activities (Admin only)
     if (isAdmin.value) {
       try {
         const activityResponse = await api.get('/activity-logs')
@@ -551,7 +577,91 @@ onMounted(fetchDashboard)
           </div>
         </div>
       </div>
+      <!-- Top Customers -->
+      <div class="content-card analytics-list-card">
+        <div class="card-heading">
+          <div class="heading-title">
+            <Trophy :size="19" />
+            <h3>Top Customers</h3>
+          </div>
 
+          <span>Top 5 by order value</span>
+        </div>
+
+        <div v-if="loading" class="empty-message">Loading top customers...</div>
+
+        <div v-else-if="!topCustomers.length" class="empty-state">
+          <Users :size="30" />
+          <strong>No customer sales data</strong>
+          <p>Customer order performance will appear here.</p>
+        </div>
+
+        <div v-else class="analytics-list">
+          <div
+            v-for="(customer, index) in topCustomers"
+            :key="customer.customerId"
+            class="analytics-item"
+          >
+            <div class="analytics-rank">
+              {{ index + 1 }}
+            </div>
+
+            <div class="analytics-details">
+              <strong>{{ customer.customerName }}</strong>
+              <small>{{ customer.email }}</small>
+              <small>{{ customer.totalOrders }} orders</small>
+            </div>
+
+            <div class="analytics-value">
+              <strong>{{ formatCurrency(customer.totalSpent) }}</strong>
+              <small>Total value</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Best-Selling Products -->
+      <div class="content-card analytics-list-card">
+        <div class="card-heading">
+          <div class="heading-title">
+            <Package :size="19" />
+            <h3>Best-Selling Products</h3>
+          </div>
+
+          <span>Top 5 by units sold</span>
+        </div>
+
+        <div v-if="loading" class="empty-message">Loading best-selling products...</div>
+
+        <div v-else-if="!bestSellingProducts.length" class="empty-state">
+          <Package :size="30" />
+          <strong>No product sales data</strong>
+          <p>Completed order product sales will appear here.</p>
+        </div>
+
+        <div v-else class="analytics-list">
+          <div
+            v-for="(product, index) in bestSellingProducts"
+            :key="product.productId"
+            class="analytics-item"
+          >
+            <div class="analytics-rank">
+              {{ index + 1 }}
+            </div>
+
+            <div class="analytics-details">
+              <strong>{{ product.productName }}</strong>
+              <small>SKU: {{ product.sku }}</small>
+              <small>{{ product.unitsSold }} units sold</small>
+            </div>
+
+            <div class="analytics-value">
+              <strong>{{ formatCurrency(product.revenue) }}</strong>
+              <small>Revenue</small>
+            </div>
+          </div>
+        </div>
+      </div>
       <!-- Welcome -->
       <div class="content-card welcome-card">
         <div class="card-heading">
@@ -1083,7 +1193,67 @@ onMounted(fetchDashboard)
   width: 100%;
   height: 320px;
 }
+.analytics-list {
+  display: flex;
+  flex-direction: column;
+}
 
+.analytics-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e9edf4;
+}
+
+.analytics-item:last-child {
+  border-bottom: none;
+}
+
+.analytics-rank {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #edf2ff;
+  color: #315ee7;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.analytics-details {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.analytics-details strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.analytics-details small,
+.analytics-value small {
+  font-size: 11px;
+  color: #8993a5;
+}
+
+.analytics-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.analytics-value strong {
+  font-size: 13px;
+}
 @media (max-width: 700px) {
   .monthly-performance-card {
     grid-column: auto;

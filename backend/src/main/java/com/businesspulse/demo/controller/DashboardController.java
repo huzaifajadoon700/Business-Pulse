@@ -268,4 +268,47 @@ public class DashboardController {
 
         return ResponseEntity.ok(result);
     }
+    @GetMapping("/top-customers")
+    public ResponseEntity<List<Map<String, Object>>> getTopCustomers() {
+
+        List<Object[]> rows = salesOrderRepository.getTopCustomersByOrderValue();
+
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        for (Object[] row : rows) {
+            Map<String, Object> customer = new HashMap<>();
+
+            customer.put("customerId", row[0]);
+            customer.put("customerName", row[1]);
+            customer.put("email", row[2]);
+            customer.put("totalOrders", row[3]);
+            customer.put("totalSpent", row[4]);
+
+            result.add(customer);
+        }
+
+        return ResponseEntity.ok(result.stream().limit(5).toList());
+    }
+    @GetMapping("/best-selling-products")
+    public ResponseEntity<List<Map<String, Object>>> getBestSellingProducts() {
+
+        List<Object[]> rows =
+                salesOrderRepository.getBestSellingProducts();
+
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        for (Object[] row : rows) {
+            Map<String, Object> product = new HashMap<>();
+
+            product.put("productId", row[0]);
+            product.put("productName", row[1]);
+            product.put("sku", row[2]);
+            product.put("unitsSold", row[3]);
+            product.put("revenue", row[4]);
+
+            result.add(product);
+        }
+
+        return ResponseEntity.ok(result.stream().limit(5).toList());
+    }
 }
