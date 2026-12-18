@@ -1,4 +1,3 @@
-
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import {
@@ -14,7 +13,7 @@ import {
   Package,
   AlertTriangle,
   ClipboardList,
-  ArrowRight
+  ArrowRight,
 } from 'lucide-vue-next'
 
 import api from '../services/api'
@@ -37,7 +36,7 @@ const dashboard = ref({
   completedOrders: 0,
   lowStockCount: 0,
   lowStockProducts: [],
-  recentOrders: []
+  recentOrders: [],
 })
 
 const salaryByDepartment = ref([])
@@ -49,7 +48,7 @@ const formatCurrency = (amount) => {
   return new Intl.NumberFormat('en-PK', {
     style: 'currency',
     currency: 'PKR',
-    maximumFractionDigits: 0
+    maximumFractionDigits: 0,
   }).format(Number(amount) || 0)
 }
 
@@ -59,26 +58,16 @@ const formatDate = (date) => {
   return new Date(date).toLocaleDateString('en-PK', {
     day: '2-digit',
     month: 'short',
-    year: 'numeric'
+    year: 'numeric',
   })
 }
 
 const maxDepartmentSalary = computed(() => {
-  return Math.max(
-    0,
-    ...salaryByDepartment.value.map(
-      item => Number(item.totalSalary) || 0
-    )
-  )
+  return Math.max(0, ...salaryByDepartment.value.map((item) => Number(item.totalSalary) || 0))
 })
 
 const maxDepartmentEmployees = computed(() => {
-  return Math.max(
-    0,
-    ...Object.values(
-      dashboard.value.departmentBreakdown || {}
-    ).map(Number)
-  )
+  return Math.max(0, ...Object.values(dashboard.value.departmentBreakdown || {}).map(Number))
 })
 
 async function fetchDashboard() {
@@ -88,12 +77,12 @@ async function fetchDashboard() {
   try {
     const [summaryResponse, salaryResponse] = await Promise.all([
       api.get('/dashboard/summary'),
-      api.get('/dashboard/salary-by-department')
+      api.get('/dashboard/salary-by-department'),
     ])
 
     dashboard.value = {
       ...dashboard.value,
-      ...summaryResponse.data
+      ...summaryResponse.data,
     }
 
     salaryByDepartment.value = salaryResponse.data || []
@@ -103,16 +92,12 @@ async function fetchDashboard() {
         const activityResponse = await api.get('/activity-logs')
         recentActivities.value = activityResponse.data.slice(0, 5)
       } catch (activityError) {
-        console.error(
-          'Unable to load recent activities:',
-          activityError
-        )
+        console.error('Unable to load recent activities:', activityError)
         recentActivities.value = []
       }
     } else {
       recentActivities.value = []
     }
-
   } catch (err) {
     console.error(err)
     error.value = 'Unable to load dashboard statistics.'
@@ -126,7 +111,7 @@ function formatActivityDate(date) {
 
   return new Date(date).toLocaleString('en-PK', {
     dateStyle: 'medium',
-    timeStyle: 'short'
+    timeStyle: 'short',
   })
 }
 
@@ -143,65 +128,87 @@ function getActivityClass(action) {
 function getStatusClass(status) {
   switch (status?.toLowerCase()) {
     case 'completed':
+    case 'received':
       return 'status-completed'
+
     case 'processing':
+    case 'partially_received':
       return 'status-processing'
+
     case 'cancelled':
       return 'status-cancelled'
+
     default:
       return 'status-pending'
   }
 }
-
 const stats = computed(() => [
   {
     title: 'Total Employees',
     value: dashboard.value.totalEmployees,
     icon: Users,
-    color: 'blue'
+    color: 'blue',
   },
   {
     title: 'Total Departments',
     value: dashboard.value.totalDepartments,
     icon: Building2,
-    color: 'purple'
+    color: 'purple',
   },
   {
     title: 'Total Salary Expenditure',
     value: formatCurrency(dashboard.value.totalSalaryExpenditure),
     icon: Wallet,
-    color: 'green'
+    color: 'green',
   },
   {
     title: 'Completed Revenue',
     value: formatCurrency(dashboard.value.totalRevenue),
     icon: DollarSign,
-    color: 'orange'
+    color: 'orange',
   },
   {
     title: 'Total Orders',
     value: dashboard.value.totalOrders,
     icon: ShoppingCart,
-    color: 'orange'
+    color: 'orange',
   },
   {
     title: 'Pending Orders',
     value: dashboard.value.pendingOrders,
     icon: Clock,
-    color: 'purple'
+    color: 'purple',
   },
   {
     title: 'Completed Orders',
     value: dashboard.value.completedOrders,
     icon: CheckCircle,
-    color: 'green'
+    color: 'green',
   },
   {
     title: 'Low Stock Products',
     value: dashboard.value.lowStockCount,
     icon: AlertTriangle,
-    color: 'red'
-  }
+    color: 'red',
+  },
+  {
+    title: 'Purchase Orders',
+    value: dashboard.value.totalPurchaseOrders,
+    icon: ClipboardList,
+    color: 'blue',
+  },
+  {
+    title: 'Total Purchase Value',
+    value: formatCurrency(dashboard.value.totalPurchaseValue),
+    icon: Wallet,
+    color: 'green',
+  },
+  {
+    title: 'Received Purchases',
+    value: dashboard.value.receivedPurchaseOrders,
+    icon: Package,
+    color: 'purple',
+  },
 ])
 
 onMounted(fetchDashboard)
@@ -209,18 +216,13 @@ onMounted(fetchDashboard)
 
 <template>
   <div class="dashboard-page">
-
     <div class="page-heading">
       <div>
         <h1>Dashboard Overview</h1>
         <p>Welcome back! Here's what's happening in your business.</p>
       </div>
 
-      <button
-        class="refresh-btn"
-        @click="fetchDashboard"
-        :disabled="loading"
-      >
+      <button class="refresh-btn" @click="fetchDashboard" :disabled="loading">
         <RefreshCw :size="16" />
         {{ loading ? 'Refreshing...' : 'Refresh' }}
       </button>
@@ -232,11 +234,7 @@ onMounted(fetchDashboard)
 
     <!-- Statistics -->
     <div class="stats-grid">
-      <div
-        v-for="stat in stats"
-        :key="stat.title"
-        class="stat-card"
-      >
+      <div v-for="stat in stats" :key="stat.title" class="stat-card">
         <div class="stat-icon" :class="stat.color">
           <component :is="stat.icon" :size="22" />
         </div>
@@ -250,16 +248,13 @@ onMounted(fetchDashboard)
 
     <!-- Analytics -->
     <div class="content-grid">
-
       <div class="content-card">
         <div class="card-heading">
           <h3>Employees by Department</h3>
           <span>Live data</span>
         </div>
 
-        <div v-if="loading" class="empty-message">
-          Loading department data...
-        </div>
+        <div v-if="loading" class="empty-message">Loading department data...</div>
 
         <div
           v-else-if="Object.keys(dashboard.departmentBreakdown || {}).length === 0"
@@ -285,7 +280,7 @@ onMounted(fetchDashboard)
                 :style="{
                   width: maxDepartmentEmployees
                     ? (Number(count) / maxDepartmentEmployees) * 100 + '%'
-                    : '0%'
+                    : '0%',
                 }"
               ></div>
             </div>
@@ -299,23 +294,14 @@ onMounted(fetchDashboard)
           <span>Live data</span>
         </div>
 
-        <div v-if="loading" class="empty-message">
-          Loading salary data...
-        </div>
+        <div v-if="loading" class="empty-message">Loading salary data...</div>
 
-        <div
-          v-else-if="salaryByDepartment.length === 0"
-          class="empty-message"
-        >
+        <div v-else-if="salaryByDepartment.length === 0" class="empty-message">
           No salary data available.
         </div>
 
         <div v-else class="department-list">
-          <div
-            v-for="item in salaryByDepartment"
-            :key="item.department"
-            class="department-item"
-          >
+          <div v-for="item in salaryByDepartment" :key="item.department" class="department-item">
             <div class="department-info">
               <strong>{{ item.department }}</strong>
               <span>{{ formatCurrency(item.totalSalary) }}</span>
@@ -327,7 +313,7 @@ onMounted(fetchDashboard)
                 :style="{
                   width: maxDepartmentSalary
                     ? (Number(item.totalSalary) / maxDepartmentSalary) * 100 + '%'
-                    : '0%'
+                    : '0%',
                 }"
               ></div>
             </div>
@@ -343,19 +329,12 @@ onMounted(fetchDashboard)
             <h3>Low Stock Alerts</h3>
           </div>
 
-          <span class="count-badge">
-            {{ dashboard.lowStockCount || 0 }} Products
-          </span>
+          <span class="count-badge"> {{ dashboard.lowStockCount || 0 }} Products </span>
         </div>
 
-        <div v-if="loading" class="empty-message">
-          Loading inventory...
-        </div>
+        <div v-if="loading" class="empty-message">Loading inventory...</div>
 
-        <div
-          v-else-if="!dashboard.lowStockProducts?.length"
-          class="empty-state success-state"
-        >
+        <div v-else-if="!dashboard.lowStockProducts?.length" class="empty-state success-state">
           <CheckCircle :size="30" />
           <strong>Inventory looks good!</strong>
           <p>No products are currently below their stock threshold.</p>
@@ -395,25 +374,16 @@ onMounted(fetchDashboard)
           <span>Latest 5 orders</span>
         </div>
 
-        <div v-if="loading" class="empty-message">
-          Loading recent orders...
-        </div>
+        <div v-if="loading" class="empty-message">Loading recent orders...</div>
 
-        <div
-          v-else-if="!dashboard.recentOrders?.length"
-          class="empty-state"
-        >
+        <div v-else-if="!dashboard.recentOrders?.length" class="empty-state">
           <ShoppingCart :size="30" />
           <strong>No orders available</strong>
           <p>New orders will appear here.</p>
         </div>
 
         <div v-else class="recent-orders-list">
-          <div
-            v-for="order in dashboard.recentOrders"
-            :key="order.id"
-            class="recent-order-item"
-          >
+          <div v-for="order in dashboard.recentOrders" :key="order.id" class="recent-order-item">
             <div class="order-icon">
               <ShoppingCart :size="18" />
             </div>
@@ -434,6 +404,54 @@ onMounted(fetchDashboard)
         </div>
       </div>
 
+      <!-- Recent Purchases -->
+      <div class="content-card recent-orders-card">
+        <div class="card-heading">
+          <div class="heading-title">
+            <Package :size="19" />
+            <h3>Recent Purchases</h3>
+          </div>
+
+          <span>Latest 5 purchases</span>
+        </div>
+
+        <div v-if="loading" class="empty-message">Loading recent purchases...</div>
+
+        <div v-else-if="!dashboard.recentPurchases?.length" class="empty-state">
+          <Package :size="30" />
+          <strong>No purchases available</strong>
+          <p>New purchase orders will appear here.</p>
+        </div>
+
+        <div v-else class="recent-orders-list">
+          <div
+            v-for="purchase in dashboard.recentPurchases"
+            :key="purchase.id"
+            class="recent-order-item"
+          >
+            <div class="order-icon">
+              <ClipboardList :size="18" />
+            </div>
+
+            <div class="order-details">
+              <strong>Purchase #{{ purchase.id }}</strong>
+              <small>{{ purchase.supplierName }}</small>
+              <small>
+                {{ formatDate(purchase.createdAt) }}
+                · {{ purchase.itemCount }} items
+              </small>
+            </div>
+
+            <div class="order-summary">
+              <strong>{{ formatCurrency(purchase.totalAmount) }}</strong>
+              <span class="status-badge" :class="getStatusClass(purchase.status)">
+                {{ purchase.status.replaceAll('_', ' ') }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Welcome -->
       <div class="content-card welcome-card">
         <div class="card-heading">
@@ -444,8 +462,8 @@ onMounted(fetchDashboard)
           <h2>Your business at a glance.</h2>
 
           <p>
-            Manage employees, departments, customers, inventory and orders
-            from one central dashboard.
+            Manage employees, departments, customers, inventory and orders from one central
+            dashboard.
           </p>
 
           <div class="welcome-icon">
@@ -465,23 +483,14 @@ onMounted(fetchDashboard)
           <span>Latest 5 activities</span>
         </div>
 
-        <div v-if="loading" class="empty-message">
-          Loading recent activities...
-        </div>
+        <div v-if="loading" class="empty-message">Loading recent activities...</div>
 
-        <div
-          v-else-if="recentActivities.length === 0"
-          class="empty-message"
-        >
+        <div v-else-if="recentActivities.length === 0" class="empty-message">
           No recent activities available.
         </div>
 
         <div v-else class="recent-activity-list">
-          <div
-            v-for="activity in recentActivities"
-            :key="activity.id"
-            class="recent-activity-item"
-          >
+          <div v-for="activity in recentActivities" :key="activity.id" class="recent-activity-item">
             <div class="activity-icon">
               <Activity :size="18" />
             </div>
@@ -497,16 +506,12 @@ onMounted(fetchDashboard)
               </small>
             </div>
 
-            <span
-              class="activity-badge"
-              :class="getActivityClass(activity.action)"
-            >
+            <span class="activity-badge" :class="getActivityClass(activity.action)">
               {{ activity.action }}
             </span>
           </div>
         </div>
       </div>
-
     </div>
   </div>
 </template>

@@ -3,9 +3,12 @@ package com.businesspulse.demo.controller;
 
 import com.businesspulse.demo.entity.Product;
 import com.businesspulse.demo.entity.SalesOrder;
+import com.businesspulse.demo.entity.PurchaseOrder;
+
 import com.businesspulse.demo.repository.EmployeeRepository;
 import com.businesspulse.demo.repository.ProductRepository;
 import com.businesspulse.demo.repository.SalesOrderRepository;
+import com.businesspulse.demo.repository.PurchaseOrderRepository;
 
 import org.springframework.web.bind.annotation.*;
 
@@ -21,15 +24,18 @@ public class DashboardController {
     private final EmployeeRepository employeeRepository;
     private final SalesOrderRepository salesOrderRepository;
     private final ProductRepository productRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
 
     public DashboardController(
             EmployeeRepository employeeRepository,
             SalesOrderRepository salesOrderRepository,
-            ProductRepository productRepository
+            ProductRepository productRepository,
+            PurchaseOrderRepository purchaseOrderRepository
     ) {
         this.employeeRepository = employeeRepository;
         this.salesOrderRepository = salesOrderRepository;
         this.productRepository = productRepository;
+        this.purchaseOrderRepository = purchaseOrderRepository;
     }
 
     @GetMapping("/summary")
@@ -52,11 +58,13 @@ public class DashboardController {
 
         Map<String, Object> response = new LinkedHashMap<>();
 
+        // Employee statistics
         response.put("totalEmployees", employeeRepository.count());
         response.put("totalDepartments", departmentBreakdown.size());
         response.put("departmentBreakdown", departmentBreakdown);
         response.put("totalSalaryExpenditure", totalSalary);
 
+        // Sales statistics
         response.put("totalOrders", salesOrderRepository.count());
 
         response.put(
@@ -79,6 +87,7 @@ public class DashboardController {
                 salesOrderRepository.countByStatusIgnoreCase("Completed")
         );
 
+        // Inventory statistics
         List<Product> lowStockProducts =
                 productRepository.findLowStockProducts();
 
@@ -102,6 +111,7 @@ public class DashboardController {
                 }).toList()
         );
 
+        // Recent sales orders
         List<SalesOrder> recentOrders =
                 salesOrderRepository.findTop5ByOrderByOrderDateDescIdDesc();
 
@@ -124,6 +134,67 @@ public class DashboardController {
                             "itemCount",
                             order.getItems() != null
                                     ? order.getItems().size()
+                                    : 0
+                    );
+
+                    return item;
+                }).toList()
+        );
+
+        // Purchase statistics
+        response.put(
+                "totalPurchaseOrders",
+                purchaseOrderRepository.count()
+        );
+
+        response.put(
+                "totalPurchaseValue",
+                purchaseOrderRepository.getTotalPurchaseValueExcludingCancelled()
+        );
+
+        response.put(
+                "orderedPurchaseOrders",
+                purchaseOrderRepository.countByStatusIgnoreCase("ORDERED")
+        );
+
+        response.put(
+                "partiallyReceivedPurchaseOrders",
+                purchaseOrderRepository.countByStatusIgnoreCase("PARTIALLY_RECEIVED")
+        );
+
+        response.put(
+                "receivedPurchaseOrders",
+                purchaseOrderRepository.countByStatusIgnoreCase("RECEIVED")
+        );
+
+        response.put(
+                "cancelledPurchaseOrders",
+                purchaseOrderRepository.countByStatusIgnoreCase("CANCELLED")
+        );
+
+        // Recent purchases
+        List<PurchaseOrder> recentPurchases =
+                purchaseOrderRepository.findTop5ByOrderByCreatedAtDescIdDesc();
+
+        response.put(
+                "recentPurchases",
+                recentPurchases.stream().map(purchase -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+
+                    item.put("id", purchase.getId());
+                    item.put(
+                            "supplierName",
+                            purchase.getSupplier() != null
+                                    ? purchase.getSupplier().getName()
+                                    : "Unknown"
+                    );
+                    item.put("status", purchase.getStatus());
+                    item.put("totalAmount", purchase.getTotalAmount());
+                    item.put("createdAt", purchase.getCreatedAt());
+                    item.put(
+                            "itemCount",
+                            purchase.getItems() != null
+                                    ? purchase.getItems().size()
                                     : 0
                     );
 
