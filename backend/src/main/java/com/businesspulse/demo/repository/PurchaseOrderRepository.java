@@ -45,4 +45,16 @@ public interface PurchaseOrderRepository
             "items"
     })
     List<PurchaseOrder> findTop5ByOrderByCreatedAtDescIdDesc();
+
+    @Query(value = """
+        SELECT TO_CHAR(created_at, 'YYYY-MM') AS month,
+               COALESCE(SUM(total_amount), 0) AS total
+        FROM purchase_orders
+        WHERE UPPER(status) <> 'CANCELLED'
+          AND created_at >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '5 months'
+          AND created_at < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+        GROUP BY TO_CHAR(created_at, 'YYYY-MM')
+        ORDER BY month
+        """, nativeQuery = true)
+    List<Object[]> getMonthlyPurchaseExpenses();
 }

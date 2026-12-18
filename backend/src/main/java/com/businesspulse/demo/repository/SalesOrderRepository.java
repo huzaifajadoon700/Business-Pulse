@@ -95,4 +95,15 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
             ORDER BY month
             """, nativeQuery = true)
     List<Object[]> getMonthlyOrderCounts();
+    @Query(value = """
+        SELECT TO_CHAR(order_date, 'YYYY-MM') AS month,
+               COALESCE(SUM(total_amount), 0) AS total
+        FROM orders
+        WHERE LOWER(status) = 'completed'
+          AND order_date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '5 months'
+          AND order_date < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+        GROUP BY TO_CHAR(order_date, 'YYYY-MM')
+        ORDER BY month
+        """, nativeQuery = true)
+    List<Object[]> getMonthlySalesRevenue();
 }

@@ -15,9 +15,22 @@ import {
   ClipboardList,
   ArrowRight,
 } from 'lucide-vue-next'
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js'
 
+import { Bar } from 'vue-chartjs'
 import api from '../services/api'
 import { useAuth } from '../stores/auth'
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend)
+const monthlyPerformance = ref([])
 
 const { user } = useAuth()
 
@@ -86,7 +99,13 @@ async function fetchDashboard() {
     }
 
     salaryByDepartment.value = salaryResponse.data || []
-
+    try {
+      const monthlyResponse = await api.get('/dashboard/monthly-performance')
+      monthlyPerformance.value = monthlyResponse.data || []
+    } catch (monthlyError) {
+      console.error('Unable to load monthly performance:', monthlyError)
+      monthlyPerformance.value = []
+    }
     if (isAdmin.value) {
       try {
         const activityResponse = await api.get('/activity-logs')
@@ -141,6 +160,65 @@ function getStatusClass(status) {
     default:
       return 'status-pending'
   }
+}
+const monthlyChartData = computed(() => ({
+  labels: monthlyPerformance.value.map((item) => {
+    const [year, month] = item.month.split('-')
+
+    return new Date(Number(year), Number(month) - 1).toLocaleDateString('en-PK', {
+      month: 'short',
+      year: 'numeric',
+    })
+  }),
+
+  datasets: [
+    {
+      label: 'Sales Revenue',
+      data: monthlyPerformance.value.map((item) => Number(item.sales) || 0),
+      backgroundColor: '#315ee7',
+      borderRadius: 6,
+    },
+    {
+      label: 'Purchase Expenses',
+      data: monthlyPerformance.value.map((item) => Number(item.purchases) || 0),
+      backgroundColor: '#269b58',
+      borderRadius: 6,
+    },
+  ],
+}))
+
+const monthlyChartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+
+  plugins: {
+    legend: {
+      position: 'bottom',
+    },
+
+    tooltip: {
+      callbacks: {
+        label(context) {
+          return `${context.dataset.label}: ${formatCurrency(context.parsed.y)}`
+        },
+      },
+    },
+  },
+
+  scales: {
+    y: {
+      beginAtZero: true,
+
+      ticks: {
+        callback(value) {
+          return new Intl.NumberFormat('en-PK', {
+            notation: 'compact',
+            maximumFractionDigits: 1,
+          }).format(value)
+        },
+      },
+    },
+  },
 }
 const stats = computed(() => [
   {
@@ -320,7 +398,29 @@ onMounted(fetchDashboard)
           </div>
         </div>
       </div>
+      <!-- Monthly Business Performance -->
+      <div class="content-card monthly-performance-card">
+        <div class="card-heading">
+          <div>
+            <h3>Monthly Business Performance</h3>
+            <p class="chart-subtitle">Sales revenue compared with purchase expenses</p>
+          </div>
 
+          <span>Last 6 Months</span>
+        </div>
+
+        <div v-if="loading" class="empty-message">Loading monthly performance...</div>
+
+        <div v-else-if="monthlyPerformance.length === 0" class="empty-state">
+          <Activity :size="30" />
+          <strong>No monthly data available</strong>
+          <p>Sales and purchase analytics will appear here.</p>
+        </div>
+
+        <div v-else class="monthly-chart-wrapper">
+          <Bar :data="monthlyChartData" :options="monthlyChartOptions" />
+        </div>
+      </div>
       <!-- Low Stock Alerts -->
       <div class="content-card low-stock-card">
         <div class="card-heading">
@@ -968,7 +1068,31 @@ onMounted(fetchDashboard)
   border-radius: 8px;
   margin-bottom: 15px;
 }
+.monthly-performance-card {
+  grid-column: 1 / -1;
+}
 
+.chart-subtitle {
+  color: #8993a5;
+  font-size: 11px;
+  margin: 6px 0 0;
+}
+
+.monthly-chart-wrapper {
+  position: relative;
+  width: 100%;
+  height: 320px;
+}
+
+@media (max-width: 700px) {
+  .monthly-performance-card {
+    grid-column: auto;
+  }
+
+  .monthly-chart-wrapper {
+    height: 260px;
+  }
+}
 @media (max-width: 700px) {
   .content-grid {
     grid-template-columns: 1fr;

@@ -10,12 +10,19 @@ import com.businesspulse.demo.repository.ProductRepository;
 import com.businesspulse.demo.repository.SalesOrderRepository;
 import com.businesspulse.demo.repository.PurchaseOrderRepository;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 import java.util.List;
 import java.util.LinkedHashMap;
-
+import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 @RestController
 @RequestMapping("/api/dashboard")
 @CrossOrigin(origins = "http://localhost:5173")
@@ -219,5 +226,46 @@ public class DashboardController {
 
             return item;
         }).toList();
+    }
+    @GetMapping("/monthly-performance")
+    public ResponseEntity<List<Map<String, Object>>> getMonthlyPerformance() {
+
+        Map<String, BigDecimal> salesMap = new HashMap<>();
+        Map<String, BigDecimal> purchasesMap = new HashMap<>();
+
+        for (Object[] row : salesOrderRepository.getMonthlySalesRevenue()) {
+            salesMap.put(
+                    row[0].toString(),
+                    new BigDecimal(row[1].toString())
+            );
+        }
+
+        for (Object[] row : purchaseOrderRepository.getMonthlyPurchaseExpenses()) {
+            purchasesMap.put(
+                    row[0].toString(),
+                    new BigDecimal(row[1].toString())
+            );
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        YearMonth currentMonth = YearMonth.now();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM");
+
+        for (int i = 5; i >= 0; i--) {
+
+            YearMonth month = currentMonth.minusMonths(i);
+            String monthKey = month.format(formatter);
+
+            Map<String, Object> data = new HashMap<>();
+
+            data.put("month", monthKey);
+            data.put("sales", salesMap.getOrDefault(monthKey, BigDecimal.ZERO));
+            data.put("purchases", purchasesMap.getOrDefault(monthKey, BigDecimal.ZERO));
+
+            result.add(data);
+        }
+
+        return ResponseEntity.ok(result);
     }
 }
