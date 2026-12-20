@@ -1,4 +1,3 @@
-
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import {
@@ -210,12 +209,123 @@ async function fetchReports() {
         }
       ]
     }
-
   } catch (err) {
     console.error('Reports loading error:', err)
     error.value = 'Unable to load reports. Please check your backend.'
   } finally {
     loading.value = false
+  }
+}
+
+/* Custom date-filtered reports and exports */
+
+function getLocalDate(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
+const today = getLocalDate()
+const firstDayOfMonth = getLocalDate(
+  new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+)
+
+const reportType = ref('sales')
+const reportRecords = ref([])
+const reportSummary = ref({})
+const reportLoading = ref(false)
+const reportError = ref('')
+const fromDate = ref(firstDayOfMonth)
+const toDate = ref(today)
+
+const reportColumns = computed(() => {
+  if (!reportRecords.value.length) return []
+  return Object.keys(reportRecords.value[0])
+})
+
+function formatColumnName(column) {
+  return String(column)
+    .replace(/([A-Z])/g, ' $1')
+    .replace(/^./, char => char.toUpperCase())
+}
+
+async function fetchCustomReport() {
+  if (fromDate.value && toDate.value && fromDate.value > toDate.value) {
+    reportError.value = 'Start date cannot be after end date.'
+    return
+  }
+
+  reportLoading.value = true
+  reportError.value = ''
+
+  try {
+    const response = await api.get(`/reports/${reportType.value}`, {
+      params: {
+        from: fromDate.value || undefined,
+        to: toDate.value || undefined
+      }
+    })
+
+    reportRecords.value = response.data?.records || []
+    reportSummary.value = response.data?.summary || {}
+  } catch (err) {
+    console.error('Custom report error:', err)
+    reportRecords.value = []
+    reportSummary.value = {}
+    reportError.value =
+      err.response?.data?.message || 'Unable to load selected report.'
+  } finally {
+    reportLoading.value = false
+  }
+}
+
+async function downloadReport(format) {
+  if (fromDate.value && toDate.value && fromDate.value > toDate.value) {
+    reportError.value = 'Start date cannot be after end date.'
+    return
+  }
+
+  try {
+    reportError.value = ''
+
+    const response = await api.get(
+      `/reports/${reportType.value}/export`,
+      {
+        params: {
+          format,
+          from: fromDate.value || undefined,
+          to: toDate.value || undefined
+        },
+        responseType: 'blob'
+      }
+    )
+
+    const blob = new Blob(
+      [response.data],
+      {
+        type: format === 'pdf'
+          ? 'application/pdf'
+          : 'text/csv;charset=utf-8;'
+      }
+    )
+
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+
+    link.href = url
+    link.download =
+      `${reportType.value}-report-${fromDate.value || 'all'}-to-${toDate.value || 'all'}.${format}`
+
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+
+    window.URL.revokeObjectURL(url)
+  } catch (err) {
+    console.error('Report download error:', err)
+    reportError.value = 'Unable to download report. Please try again.'
   }
 }
 
@@ -242,12 +352,12 @@ onMounted(fetchReports)
       </button>
     </div>
 
-    <!-- Error -->
+    <!-- Main reports error -->
     <div v-if="error" class="error-message">
       {{ error }}
     </div>
 
-    <!-- Loading -->
+    <!-- Main reports loading -->
     <div v-if="loading" class="loading">
       Loading reports...
     </div>
@@ -296,6 +406,139 @@ onMounted(fetchReports)
             <h2>{{ ordersByStatus.length }}</h2>
           </div>
         </div>
+
+      </div>
+
+      <!-- Custom Report Generator -->
+      <div class="report-generator">
+
+        <div class="card-header">
+          <div>
+            <h3>Custom Business Reports</h3>
+            <p>Generate and export sales, purchase and expense reports.</p>
+          </div>
+        </div>
+
+        <div class="report-controls">
+
+          <div class="filter-field">
+            <label for="reportType">Report Type</label>
+            <select id="reportType" v-model="reportType">
+              <option value="sales">Sales Report</option>
+              <option value="purchases">Purchase Report</option>
+              <option value="expenses">Expense Report</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="fromDate">From Date</label>
+            <input
+              id="fromDate"
+              type="date"
+              v-model="fromDate"
+              :max="toDate || undefined"
+            />
+          </div>
+
+          <div class="filter-field">
+            <label for="toDate">To Date</label>
+            <input
+              id="toDate"
+              type="date"
+              v-model="toDate"
+              :min="fromDate || undefined"
+              :max="today"
+            />
+          </div>
+
+          <button
+            class="generate-btn"
+            @click="fetchCustomReport"
+            :disabled="reportLoading"
+          >
+            {{ reportLoading ? 'Generating...' : 'Generate Report' }}
+          </button>
+
+        </div>
+
+        <div v-if="reportError" class="error-message">
+          {{ reportError }}
+        </div>
+
+        <div class="export-actions">
+          <button
+            class="export-btn csv-btn"
+            @click="downloadReport('csv')"
+            :disabled="reportLoading"
+          >
+            <FileBarChart :size="17" />
+            Export CSV
+          </button>
+
+          <button
+            class="export-btn pdf-btn"
+            @click="downloadReport('pdf')"
+            :disabled="reportLoading"
+          >
+            <FileBarChart :size="17" />
+            Export PDF
+          </button>
+        </div>
+
+        <div v-if="reportLoading" class="loading">
+          Generating report...
+        </div>
+
+        <template v-else>
+
+          <div
+            v-if="Object.keys(reportSummary).length"
+            class="report-summary"
+          >
+            <div
+              v-for="(value, key) in reportSummary"
+              :key="key"
+              class="report-summary-item"
+            >
+              <span>{{ formatColumnName(key) }}</span>
+              <strong>{{ value }}</strong>
+            </div>
+          </div>
+
+          <div class="table-wrapper report-table">
+            <table v-if="reportRecords.length">
+              <thead>
+                <tr>
+                  <th
+                    v-for="column in reportColumns"
+                    :key="column"
+                  >
+                    {{ formatColumnName(column) }}
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+                <tr
+                  v-for="(record, index) in reportRecords"
+                  :key="record.id || index"
+                >
+                  <td
+                    v-for="column in reportColumns"
+                    :key="column"
+                  >
+                    {{ record[column] ?? 'N/A' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <p v-else class="empty-message">
+              No records available. Select a report type and generate a report.
+            </p>
+          </div>
+
+        </template>
 
       </div>
 
@@ -546,6 +789,123 @@ onMounted(fetchReports)
   overflow-wrap: anywhere;
 }
 
+/* Custom Report Generator */
+.report-generator {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 24px;
+}
+
+.report-controls {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr auto;
+  gap: 14px;
+  align-items: end;
+  margin-bottom: 18px;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filter-field label {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filter-field input,
+.filter-field select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #334155;
+  background: white;
+  font-size: 14px;
+}
+
+.generate-btn,
+.export-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.generate-btn {
+  background: #4f46e5;
+  color: white;
+}
+
+.export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.csv-btn {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.pdf-btn {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.generate-btn:disabled,
+.export-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.report-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.report-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+}
+
+.report-summary-item span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.report-summary-item strong {
+  color: #1e293b;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.report-table {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
 /* Order Status Overview */
 .status-section {
   background: white;
@@ -703,6 +1063,12 @@ td {
   }
 }
 
+@media (max-width: 900px) {
+  .report-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 750px) {
   .charts-grid {
     grid-template-columns: 1fr;
@@ -720,8 +1086,17 @@ td {
   }
 
   .stats-grid,
-  .status-grid {
+  .status-grid,
+  .report-controls {
     grid-template-columns: 1fr;
+  }
+
+  .export-actions {
+    flex-direction: column;
+  }
+
+  .export-btn {
+    width: 100%;
   }
 }
 </style>
