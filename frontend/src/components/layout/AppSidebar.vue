@@ -12,6 +12,7 @@ import {
   Tags,
   Boxes,
   Truck,
+  Receipt,
 } from 'lucide-vue-next'
 
 import { useRoute } from 'vue-router'
@@ -34,6 +35,8 @@ const menuItems = [
   { name: 'Inventory', path: '/inventory', icon: Boxes },
   { name: 'Suppliers', path: '/suppliers', icon: Truck },
   { name: 'Purchases', path: '/purchases', icon: ShoppingCart },
+  { name: 'Expenses', path: '/expenses', icon: Receipt },
+  { name: 'Expense Categories', path: '/expense-categories', icon: Tags },
   {
     name: 'Activity Logs',
     path: '/activity-logs',

@@ -109,6 +109,16 @@ const router = createRouter({
           name: 'Purchases',
           component: PurchasesView,
         },
+        {
+          path: 'expense-categories',
+          name: 'ExpenseCategories',
+          component: () => import('../views/ExpenseCategoriesView.vue'),
+        },
+        {
+          path: 'expenses',
+          name: 'Expenses',
+          component: () => import('../views/ExpensesView.vue'),
+        },
       ],
     },
     {
