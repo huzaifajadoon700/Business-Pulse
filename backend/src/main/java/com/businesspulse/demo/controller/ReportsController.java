@@ -6,7 +6,7 @@ import com.businesspulse.demo.service.ReportsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-
+import java.time.LocalDate;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -63,4 +63,62 @@ public class ReportsController {
     public List<Map<String, Object>> getMonthlyOrderTrends() {
         return reportsService.getMonthlyOrderTrends();
     }
+
+    @GetMapping("/sales")
+    public Map<String, Object> getSalesReport(
+            @RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE
+            ) LocalDate from,
+
+            @RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE
+            ) LocalDate to) {
+
+        validateDateRange(from, to);
+        return reportsService.getSalesReport(from, to);
+    }
+
+    @GetMapping("/purchases")
+    public Map<String, Object> getPurchaseReport(
+            @RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE
+            ) LocalDate from,
+
+            @RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE
+            ) LocalDate to) {
+
+        validateDateRange(from, to);
+        return reportsService.getPurchaseReport(from, to);
+    }
+
+    @GetMapping("/expenses")
+    public Map<String, Object> getExpenseReport(
+            @RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE
+            ) LocalDate from,
+
+            @RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE
+            ) LocalDate to) {
+
+        validateDateRange(from, to);
+        return reportsService.getExpenseReport(from, to);
+    }
+
+    private void validateDateRange(LocalDate from, LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "From date cannot be after to date"
+            );
+        }
+    }
+
 }
