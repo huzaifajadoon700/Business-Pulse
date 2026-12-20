@@ -58,6 +58,30 @@ const topCustomers = ref([])
 const bestSellingProducts = ref([])
 const recentActivities = ref([])
 
+const financeSummary = ref({
+  totalRevenue: 0,
+  totalExpenses: 0,
+  netProfit: 0,
+})
+
+const expensesByCategory = ref([])
+const monthlyExpenses = ref([])
+
+const maxCategoryExpense = computed(() => {
+  return Math.max(
+    0,
+    ...expensesByCategory.value.map((item) => Number(item.total) || 0),
+  )
+})
+
+const maxMonthlyExpense = computed(() => {
+  return Math.max(
+    0,
+    ...monthlyExpenses.value.map((item) => Number(item.total) || 0),
+  )
+})
+
+
 const isAdmin = computed(() => user.value?.role === 'ADMIN')
 
 const formatCurrency = (amount) => {
@@ -86,9 +110,31 @@ const maxDepartmentEmployees = computed(() => {
   return Math.max(0, ...Object.values(dashboard.value.departmentBreakdown || {}).map(Number))
 })
 
+async function fetchFinanceAnalytics() {
+  try {
+    const [summaryResponse, categoryResponse, monthlyResponse] = await Promise.all([
+      api.get('/dashboard/finance-summary'),
+      api.get('/dashboard/expenses-by-category'),
+      api.get('/dashboard/monthly-expenses'),
+    ])
+
+    financeSummary.value = summaryResponse.data || {
+      totalRevenue: 0,
+      totalExpenses: 0,
+      netProfit: 0,
+    }
+
+    expensesByCategory.value = categoryResponse.data || []
+    monthlyExpenses.value = monthlyResponse.data || []
+  } catch (err) {
+    console.error('Unable to load finance analytics:', err)
+  }
+}
+
 async function fetchDashboard() {
   loading.value = true
   error.value = ''
+  fetchFinanceAnalytics()
 
   try {
     // Dashboard summary and salary analytics
@@ -349,6 +395,137 @@ onMounted(fetchDashboard)
         </div>
       </div>
     </div>
+
+    <!-- Finance Overview -->
+    <section class="finance-section">
+      <div class="finance-section-heading">
+        <div>
+          <h2>Financial Overview</h2>
+          <p>Revenue, expenses and current business profitability.</p>
+        </div>
+      </div>
+
+      <div class="finance-stats-grid">
+        <div class="finance-stat-card revenue-card">
+          <div class="finance-stat-icon">
+            <DollarSign :size="21" />
+          </div>
+          <div>
+            <p>Total Revenue</p>
+            <h3>{{ loading ? '...' : formatCurrency(financeSummary.totalRevenue) }}</h3>
+          </div>
+        </div>
+
+        <div class="finance-stat-card expense-card">
+          <div class="finance-stat-icon">
+            <Wallet :size="21" />
+          </div>
+          <div>
+            <p>Total Expenses</p>
+            <h3>{{ loading ? '...' : formatCurrency(financeSummary.totalExpenses) }}</h3>
+          </div>
+        </div>
+
+        <div
+          class="finance-stat-card"
+          :class="Number(financeSummary.netProfit) >= 0 ? 'profit-card' : 'loss-card'"
+        >
+          <div class="finance-stat-icon">
+            <Activity :size="21" />
+          </div>
+          <div>
+            <p>Net Profit / Loss</p>
+            <h3>{{ loading ? '...' : formatCurrency(financeSummary.netProfit) }}</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="finance-analytics-grid">
+        <div class="content-card finance-chart-card">
+          <div class="card-heading">
+            <div>
+              <h3>Expenses by Category</h3>
+              <p class="chart-subtitle">Breakdown of active expenses</p>
+            </div>
+          </div>
+
+          <div v-if="loading" class="empty-message">Loading expense categories...</div>
+
+          <div v-else-if="expensesByCategory.length === 0" class="empty-state">
+            <Wallet :size="30" />
+            <strong>No expense data available</strong>
+            <p>Category-wise expenses will appear here.</p>
+          </div>
+
+          <div v-else class="finance-breakdown-list">
+            <div
+              v-for="item in expensesByCategory"
+              :key="item.category"
+              class="finance-breakdown-item"
+            >
+              <div class="finance-breakdown-info">
+                <strong>{{ item.category }}</strong>
+                <span>{{ formatCurrency(item.total) }}</span>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill expense-fill"
+                  :style="{
+                    width: maxCategoryExpense
+                      ? (Number(item.total) / maxCategoryExpense) * 100 + '%'
+                      : '0%',
+                  }"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="content-card finance-chart-card">
+          <div class="card-heading">
+            <div>
+              <h3>Monthly Expenses</h3>
+              <p class="chart-subtitle">Expense trend over the last 6 months</p>
+            </div>
+            <span>Last 6 Months</span>
+          </div>
+
+          <div v-if="loading" class="empty-message">Loading monthly expenses...</div>
+
+          <div v-else-if="monthlyExpenses.length === 0" class="empty-state">
+            <Activity :size="30" />
+            <strong>No monthly expense data</strong>
+            <p>Monthly expense totals will appear here.</p>
+          </div>
+
+          <div v-else class="finance-breakdown-list">
+            <div
+              v-for="item in monthlyExpenses"
+              :key="item.month"
+              class="finance-breakdown-item"
+            >
+              <div class="finance-breakdown-info">
+                <strong>
+                  {{ new Date(Number(item.month.split('-')[0]), Number(item.month.split('-')[1]) - 1)
+                    .toLocaleDateString('en-PK', { month: 'short', year: 'numeric' }) }}
+                </strong>
+                <span>{{ formatCurrency(item.total) }}</span>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill monthly-expense-fill"
+                  :style="{
+                    width: maxMonthlyExpense
+                      ? (Number(item.total) / maxMonthlyExpense) * 100 + '%'
+                      : '0%',
+                  }"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- Analytics -->
     <div class="content-grid">
@@ -1283,4 +1460,147 @@ onMounted(fetchDashboard)
     flex-wrap: wrap;
   }
 }
+
+/* Finance analytics */
+.finance-section {
+  margin: 8px 0 26px;
+}
+
+.finance-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.finance-section-heading h2 {
+  margin: 0 0 5px;
+  font-size: 19px;
+  color: #172033;
+}
+
+.finance-section-heading p {
+  margin: 0;
+  color: #8993a5;
+  font-size: 12px;
+}
+
+.finance-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.finance-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 19px;
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 12px;
+}
+
+.finance-stat-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.finance-stat-card p {
+  margin: 0 0 6px;
+  color: #8993a5;
+  font-size: 12px;
+}
+
+.finance-stat-card h3 {
+  margin: 0;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.revenue-card .finance-stat-icon {
+  color: #269b58;
+  background: #eaf8ef;
+}
+
+.expense-card .finance-stat-icon {
+  color: #df8735;
+  background: #fff3e8;
+}
+
+.profit-card .finance-stat-icon {
+  color: #269b58;
+  background: #eaf8ef;
+}
+
+.loss-card .finance-stat-icon {
+  color: #c03939;
+  background: #fff0f0;
+}
+
+.loss-card h3 {
+  color: #c03939;
+}
+
+.finance-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.finance-chart-card {
+  min-width: 0;
+}
+
+.finance-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+}
+
+.finance-breakdown-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.finance-breakdown-info strong {
+  overflow-wrap: anywhere;
+}
+
+.finance-breakdown-info span {
+  color: #64748b;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.expense-fill {
+  background: #df8735;
+}
+
+.monthly-expense-fill {
+  background: #8055cc;
+}
+
+@media (max-width: 900px) {
+  .finance-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .finance-analytics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 </style>
