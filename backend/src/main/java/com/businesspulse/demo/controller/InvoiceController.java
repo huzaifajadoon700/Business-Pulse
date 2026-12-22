@@ -4,11 +4,14 @@ package com.businesspulse.demo.controller;
 import com.businesspulse.demo.dto.InvoicePaymentRequest;
 import com.businesspulse.demo.dto.InvoiceRequest;
 import com.businesspulse.demo.entity.Invoice;
+import com.businesspulse.demo.service.InvoicePdfService;
 import com.businesspulse.demo.service.InvoiceService;
 
 import jakarta.validation.Valid;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,9 +23,14 @@ import java.util.List;
 public class InvoiceController {
 
     private final InvoiceService invoiceService;
+    private final InvoicePdfService invoicePdfService;
 
-    public InvoiceController(InvoiceService invoiceService) {
+    public InvoiceController(
+            InvoiceService invoiceService,
+            InvoicePdfService invoicePdfService
+    ) {
         this.invoiceService = invoiceService;
+        this.invoicePdfService = invoicePdfService;
     }
 
     // Get all invoices
@@ -39,7 +47,7 @@ public class InvoiceController {
             @PathVariable Long id
     ) {
         return ResponseEntity.ok(
-                invoiceService.getInvoiceById(id)
+                invoiceService.getInvoiceWithDetails(id)
         );
     }
 
@@ -64,5 +72,25 @@ public class InvoiceController {
         return ResponseEntity.ok(
                 invoiceService.addPayment(invoiceId, request)
         );
+    }
+
+    // Download invoice PDF
+    @GetMapping(
+            value = "/{id}/pdf",
+            produces = MediaType.APPLICATION_PDF_VALUE
+    )
+    public ResponseEntity<byte[]> downloadInvoicePdf(
+            @PathVariable Long id
+    ) {
+
+        byte[] pdf = invoicePdfService.generateInvoicePdf(id);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=invoice-" + id + ".pdf"
+                )
+                .body(pdf);
     }
 }

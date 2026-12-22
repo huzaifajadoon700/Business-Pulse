@@ -34,6 +34,7 @@ public class InvoiceService {
         this.salesOrderRepository = salesOrderRepository;
     }
 
+    // Create invoice from completed sales order
     @Transactional
     public Invoice createInvoice(InvoiceRequest request) {
 
@@ -71,10 +72,14 @@ public class InvoiceService {
         }
 
         BigDecimal subtotal = order.getTotalAmount();
+
         BigDecimal discount = request.getDiscount() == null
-                ? BigDecimal.ZERO : request.getDiscount();
+                ? BigDecimal.ZERO
+                : request.getDiscount();
+
         BigDecimal tax = request.getTax() == null
-                ? BigDecimal.ZERO : request.getTax();
+                ? BigDecimal.ZERO
+                : request.getTax();
 
         if (discount.compareTo(subtotal) > 0) {
             throw new RuntimeException(
@@ -108,6 +113,7 @@ public class InvoiceService {
         invoice.setPaymentStatus("UNPAID");
         invoice.setNotes(request.getNotes());
 
+        // Copy sales order items into invoice snapshots
         for (OrderItem orderItem : order.getItems()) {
 
             InvoiceItem invoiceItem = new InvoiceItem();
@@ -130,19 +136,39 @@ public class InvoiceService {
         return invoiceRepository.save(invoice);
     }
 
+    // Get all invoices
     @Transactional(readOnly = true)
     public List<Invoice> getAllInvoices() {
         return invoiceRepository.findAllByOrderByCreatedAtDesc();
     }
 
+    // Get invoice by ID
     @Transactional(readOnly = true)
     public Invoice getInvoiceById(Long id) {
+
         return invoiceRepository.findById(id)
                 .orElseThrow(() ->
                         new RuntimeException("Invoice not found")
                 );
     }
 
+    // Get invoice with customer, items and payment history loaded
+    @Transactional(readOnly = true)
+    public Invoice getInvoiceWithDetails(Long id) {
+
+        Invoice invoice = invoiceRepository.findById(id)
+                .orElseThrow(() ->
+                        new RuntimeException("Invoice not found")
+                );
+
+        invoice.getCustomer();
+        invoice.getItems().size();
+        invoice.getPayments().size();
+
+        return invoice;
+    }
+
+    // Add payment to invoice
     @Transactional
     public Invoice addPayment(
             Long invoiceId,
@@ -171,12 +197,17 @@ public class InvoiceService {
         InvoicePayment payment = new InvoicePayment();
 
         payment.setAmount(amount);
+
         payment.setPaymentDate(
                 request.getPaymentDate() == null
                         ? LocalDate.now()
                         : request.getPaymentDate()
         );
-        payment.setPaymentMethod(request.getPaymentMethod().trim());
+
+        payment.setPaymentMethod(
+                request.getPaymentMethod().trim()
+        );
+
         payment.setReferenceNumber(request.getReferenceNumber());
         payment.setNotes(request.getNotes());
 
@@ -202,6 +233,7 @@ public class InvoiceService {
         return invoiceRepository.save(invoice);
     }
 
+    // Generate unique invoice number
     private String generateInvoiceNumber() {
 
         String datePart = LocalDate.now().format(
