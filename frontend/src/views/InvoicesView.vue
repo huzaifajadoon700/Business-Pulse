@@ -227,27 +227,35 @@ async function fetchInvoices() {
   }
 }
 
+
 async function fetchCompletedOrders() {
   try {
-    const response = await invoiceService.getSalesOrders()
+    const [ordersResponse, invoicedIdsResponse] = await Promise.all([
+      invoiceService.getSalesOrders(),
+      invoiceService.getInvoicedSalesOrderIds(),
+    ])
 
-    const existingOrderIds = new Set(
-      invoices.value.map((invoice) => invoice.salesOrder?.id).filter(Boolean),
+    // Convert IDs to strings to ensure reliable comparison
+    const invoicedOrderIds = new Set(
+      (invoicedIdsResponse.data || []).map((id) => String(id)),
     )
 
-    completedOrders.value = (response.data || []).filter((order) => {
-      return (
-        order.status?.toLowerCase() === 'completed' &&
-        !existingOrderIds.has(order.id)
-      )
+    completedOrders.value = (ordersResponse.data || []).filter((order) => {
+      const isCompleted =
+        String(order.status || '').toUpperCase() === 'COMPLETED'
+
+      const alreadyInvoiced = invoicedOrderIds.has(String(order.id))
+
+      return isCompleted && !alreadyInvoiced
     })
   } catch (err) {
     error.value = getErrorMessage(
       err,
-      'Unable to load completed sales orders.',
+      'Unable to load eligible completed sales orders.',
     )
   }
 }
+
 
 async function openCreateModal() {
   error.value = ''
