@@ -1,0 +1,219 @@
+
+package com.businesspulse.demo.service;
+
+import com.businesspulse.demo.dto.InvoicePaymentRequest;
+import com.businesspulse.demo.dto.InvoiceRequest;
+import com.businesspulse.demo.entity.Invoice;
+import com.businesspulse.demo.entity.InvoiceItem;
+import com.businesspulse.demo.entity.InvoicePayment;
+import com.businesspulse.demo.entity.OrderItem;
+import com.businesspulse.demo.entity.SalesOrder;
+import com.businesspulse.demo.repository.InvoiceRepository;
+import com.businesspulse.demo.repository.SalesOrderRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class InvoiceService {
+
+    private final InvoiceRepository invoiceRepository;
+    private final SalesOrderRepository salesOrderRepository;
+
+    public InvoiceService(
+            InvoiceRepository invoiceRepository,
+            SalesOrderRepository salesOrderRepository
+    ) {
+        this.invoiceRepository = invoiceRepository;
+        this.salesOrderRepository = salesOrderRepository;
+    }
+
+    @Transactional
+    public Invoice createInvoice(InvoiceRequest request) {
+
+        SalesOrder order = salesOrderRepository.findById(
+                request.getSalesOrderId()
+        ).orElseThrow(() ->
+                new RuntimeException("Sales order not found")
+        );
+
+        if (!"Completed".equalsIgnoreCase(order.getStatus())) {
+            throw new RuntimeException(
+                    "Invoice can only be generated for completed orders"
+            );
+        }
+
+        if (invoiceRepository.existsBySalesOrderId(order.getId())) {
+            throw new RuntimeException(
+                    "An invoice already exists for this sales order"
+            );
+        }
+
+        if (order.getItems() == null || order.getItems().isEmpty()) {
+            throw new RuntimeException(
+                    "Cannot generate invoice for an order without items"
+            );
+        }
+
+        LocalDate invoiceDate = request.getInvoiceDate();
+        LocalDate dueDate = request.getDueDate();
+
+        if (dueDate.isBefore(invoiceDate)) {
+            throw new RuntimeException(
+                    "Due date cannot be before invoice date"
+            );
+        }
+
+        BigDecimal subtotal = order.getTotalAmount();
+        BigDecimal discount = request.getDiscount() == null
+                ? BigDecimal.ZERO : request.getDiscount();
+        BigDecimal tax = request.getTax() == null
+                ? BigDecimal.ZERO : request.getTax();
+
+        if (discount.compareTo(subtotal) > 0) {
+            throw new RuntimeException(
+                    "Discount cannot exceed subtotal"
+            );
+        }
+
+        BigDecimal grandTotal = subtotal
+                .subtract(discount)
+                .add(tax);
+
+        if (grandTotal.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException(
+                    "Invoice total must be greater than zero"
+            );
+        }
+
+        Invoice invoice = new Invoice();
+
+        invoice.setInvoiceNumber(generateInvoiceNumber());
+        invoice.setSalesOrder(order);
+        invoice.setCustomer(order.getCustomer());
+        invoice.setInvoiceDate(invoiceDate);
+        invoice.setDueDate(dueDate);
+        invoice.setSubtotal(subtotal);
+        invoice.setDiscount(discount);
+        invoice.setTax(tax);
+        invoice.setGrandTotal(grandTotal);
+        invoice.setPaidAmount(BigDecimal.ZERO);
+        invoice.setBalance(grandTotal);
+        invoice.setPaymentStatus("UNPAID");
+        invoice.setNotes(request.getNotes());
+
+        for (OrderItem orderItem : order.getItems()) {
+
+            InvoiceItem invoiceItem = new InvoiceItem();
+
+            invoiceItem.setProductName(
+                    orderItem.getProduct().getName()
+            );
+
+            invoiceItem.setSku(
+                    orderItem.getProduct().getSku()
+            );
+
+            invoiceItem.setQuantity(orderItem.getQuantity());
+            invoiceItem.setUnitPrice(orderItem.getUnitPrice());
+            invoiceItem.setLineTotal(orderItem.getLineTotal());
+
+            invoice.addItem(invoiceItem);
+        }
+
+        return invoiceRepository.save(invoice);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Invoice> getAllInvoices() {
+        return invoiceRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public Invoice getInvoiceById(Long id) {
+        return invoiceRepository.findById(id)
+                .orElseThrow(() ->
+                        new RuntimeException("Invoice not found")
+                );
+    }
+
+    @Transactional
+    public Invoice addPayment(
+            Long invoiceId,
+            InvoicePaymentRequest request
+    ) {
+
+        Invoice invoice = invoiceRepository.findByIdForUpdate(invoiceId)
+                .orElseThrow(() ->
+                        new RuntimeException("Invoice not found")
+                );
+
+        BigDecimal amount = request.getAmount();
+
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException(
+                    "Payment amount must be greater than zero"
+            );
+        }
+
+        if (amount.compareTo(invoice.getBalance()) > 0) {
+            throw new RuntimeException(
+                    "Payment amount cannot exceed the remaining balance"
+            );
+        }
+
+        InvoicePayment payment = new InvoicePayment();
+
+        payment.setAmount(amount);
+        payment.setPaymentDate(
+                request.getPaymentDate() == null
+                        ? LocalDate.now()
+                        : request.getPaymentDate()
+        );
+        payment.setPaymentMethod(request.getPaymentMethod().trim());
+        payment.setReferenceNumber(request.getReferenceNumber());
+        payment.setNotes(request.getNotes());
+
+        invoice.addPayment(payment);
+
+        BigDecimal updatedPaidAmount =
+                invoice.getPaidAmount().add(amount);
+
+        BigDecimal updatedBalance =
+                invoice.getGrandTotal().subtract(updatedPaidAmount);
+
+        invoice.setPaidAmount(updatedPaidAmount);
+        invoice.setBalance(updatedBalance);
+
+        if (updatedBalance.compareTo(BigDecimal.ZERO) == 0) {
+            invoice.setPaymentStatus("PAID");
+        } else if (updatedPaidAmount.compareTo(BigDecimal.ZERO) > 0) {
+            invoice.setPaymentStatus("PARTIALLY_PAID");
+        } else {
+            invoice.setPaymentStatus("UNPAID");
+        }
+
+        return invoiceRepository.save(invoice);
+    }
+
+    private String generateInvoiceNumber() {
+
+        String datePart = LocalDate.now().format(
+                DateTimeFormatter.BASIC_ISO_DATE
+        );
+
+        String uniquePart = UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 8)
+                .toUpperCase();
+
+        return "INV-" + datePart + "-" + uniquePart;
+    }
+}
