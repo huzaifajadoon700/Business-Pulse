@@ -35,6 +35,10 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     @EntityGraph(attributePaths = {"customer", "items"})
     Optional<Invoice> findBySalesOrderId(Long salesOrderId);
 
+    // Return IDs of sales orders that already have invoices
+    @Query("SELECT i.salesOrder.id FROM Invoice i WHERE i.salesOrder IS NOT NULL")
+    List<Long> findAllInvoicedSalesOrderIds();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Invoice i WHERE i.id = :id")
     @EntityGraph(attributePaths = {"customer", "items"})

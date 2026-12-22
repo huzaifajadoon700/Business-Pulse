@@ -41,6 +41,14 @@ public class InvoiceController {
         );
     }
 
+    // Get IDs of sales orders that already have invoices
+    @GetMapping("/invoiced-order-ids")
+    public ResponseEntity<List<Long>> getInvoicedSalesOrderIds() {
+        return ResponseEntity.ok(
+                invoiceService.getInvoicedSalesOrderIds()
+        );
+    }
+
     // Get invoice by ID
     @GetMapping("/{id}")
     public ResponseEntity<Invoice> getInvoiceById(
@@ -82,7 +90,6 @@ public class InvoiceController {
     public ResponseEntity<byte[]> downloadInvoicePdf(
             @PathVariable Long id
     ) {
-
         byte[] pdf = invoicePdfService.generateInvoicePdf(id);
 
         return ResponseEntity.ok()

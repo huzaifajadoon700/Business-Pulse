@@ -198,6 +198,12 @@ public class InvoiceService {
         return invoice;
     }
 
+    // Get IDs of sales orders that already have invoices
+    @Transactional(readOnly = true)
+    public List<Long> getInvoicedSalesOrderIds() {
+        return invoiceRepository.findAllInvoicedSalesOrderIds();
+    }
+
     // Add payment to invoice
     @Transactional
     public Invoice addPayment(
