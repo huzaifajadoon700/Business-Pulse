@@ -35,6 +35,11 @@ public class InvoicePdfService {
 
         Invoice invoice = invoiceService.getInvoiceById(invoiceId);
 
+        // Load lazy relationships while the transaction is active
+        invoice.getCustomer().getName();
+        invoice.getItems().size();
+        invoice.getPayments().size();
+
         try (ByteArrayOutputStream outputStream =
                      new ByteArrayOutputStream()) {
 
