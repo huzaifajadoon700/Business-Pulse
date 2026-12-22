@@ -14,7 +14,7 @@ import com.lowagie.text.Phrase;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
-
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.awt.Color;
@@ -30,7 +30,7 @@ public class InvoicePdfService {
     public InvoicePdfService(InvoiceService invoiceService) {
         this.invoiceService = invoiceService;
     }
-
+    @Transactional(readOnly = true)
     public byte[] generateInvoicePdf(Long invoiceId) {
 
         Invoice invoice = invoiceService.getInvoiceById(invoiceId);

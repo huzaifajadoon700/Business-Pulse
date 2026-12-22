@@ -13,6 +13,7 @@ import {
   Boxes,
   Truck,
   Receipt,
+  FileText,
 } from 'lucide-vue-next'
 
 import { useRoute } from 'vue-router'
@@ -28,6 +29,7 @@ const menuItems = [
   { name: 'Departments', path: '/departments', icon: Building2 },
   { name: 'Customers', path: '/customers', icon: UserRound },
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
+  { name: 'Invoices', path: '/invoices', icon: FileText },
   { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
   { name: 'Users', path: '/users', icon: Users, adminOnly: true },
   { name: 'Products', path: '/products', icon: Package },

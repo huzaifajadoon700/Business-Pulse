@@ -65,6 +65,12 @@ public class InvoiceService {
         LocalDate invoiceDate = request.getInvoiceDate();
         LocalDate dueDate = request.getDueDate();
 
+        if (invoiceDate == null || dueDate == null) {
+            throw new RuntimeException(
+                    "Invoice date and due date are required"
+            );
+        }
+
         if (dueDate.isBefore(invoiceDate)) {
             throw new RuntimeException(
                     "Due date cannot be before invoice date"
@@ -80,6 +86,13 @@ public class InvoiceService {
         BigDecimal tax = request.getTax() == null
                 ? BigDecimal.ZERO
                 : request.getTax();
+
+        if (discount.compareTo(BigDecimal.ZERO) < 0
+                || tax.compareTo(BigDecimal.ZERO) < 0) {
+            throw new RuntimeException(
+                    "Discount and tax cannot be negative"
+            );
+        }
 
         if (discount.compareTo(subtotal) > 0) {
             throw new RuntimeException(
@@ -133,13 +146,30 @@ public class InvoiceService {
             invoice.addItem(invoiceItem);
         }
 
-        return invoiceRepository.save(invoice);
+        Invoice savedInvoice = invoiceRepository.save(invoice);
+
+        // Initialize lazy collections before the transaction closes
+        savedInvoice.getItems().size();
+        savedInvoice.getPayments().size();
+
+        return savedInvoice;
     }
 
     // Get all invoices
     @Transactional(readOnly = true)
     public List<Invoice> getAllInvoices() {
-        return invoiceRepository.findAllByOrderByCreatedAtDesc();
+
+        List<Invoice> invoices =
+                invoiceRepository.findAllByOrderByCreatedAtDesc();
+
+        // Prevent LazyInitializationException during JSON serialization
+        for (Invoice invoice : invoices) {
+            invoice.getCustomer();
+            invoice.getItems().size();
+            invoice.getPayments().size();
+        }
+
+        return invoices;
     }
 
     // Get invoice by ID
@@ -194,6 +224,13 @@ public class InvoiceService {
             );
         }
 
+        if (request.getPaymentMethod() == null
+                || request.getPaymentMethod().isBlank()) {
+            throw new RuntimeException(
+                    "Payment method is required"
+            );
+        }
+
         InvoicePayment payment = new InvoicePayment();
 
         payment.setAmount(amount);
@@ -230,7 +267,13 @@ public class InvoiceService {
             invoice.setPaymentStatus("UNPAID");
         }
 
-        return invoiceRepository.save(invoice);
+        Invoice savedInvoice = invoiceRepository.save(invoice);
+
+        // Ensure payment history is available in the response
+        savedInvoice.getPayments().size();
+        savedInvoice.getItems().size();
+
+        return savedInvoice;
     }
 
     // Generate unique invoice number

@@ -13,6 +13,7 @@ const ProductCategoriesView = () => import('../views/ProductCategoriesView.vue')
 const InventoryView = () => import('../views/InventoryView.vue')
 const SuppliersView = () => import('../views/SuppliersView.vue')
 const PurchasesView = () => import('../views/PurchasesView.vue')
+const InvoicesView = () => import('../views/InvoicesView.vue')
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -60,6 +61,11 @@ const router = createRouter({
           path: 'orders',
           name: 'orders',
           component: () => import('../views/OrdersView.vue'),
+        },
+        {
+          path: 'invoices',
+          name: 'invoices',
+          component: InvoicesView,
         },
         {
           path: 'reports',
