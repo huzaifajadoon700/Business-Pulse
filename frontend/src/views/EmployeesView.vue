@@ -178,7 +178,9 @@ async function deleteEmployee(employee) {
         await api.delete(`/employees/${employee.id}`);
         await fetchEmployees();
     } catch (err) {
-        error.value = 'Could not delete employee. Please try again.';
+        error.value =
+            err.response?.data?.message ||
+            'Could not delete employee. Please try again.';
         console.error(err);
     }
 }

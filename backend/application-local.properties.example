@@ -1,0 +1,4 @@
+# Copy to application-local.properties (git-ignored) and fill in your own values.
+DB_PASSWORD=your-postgres-password
+# At least 32 random characters
+JWT_SECRET=replace-with-a-long-random-value

@@ -11,6 +11,7 @@ import com.businesspulse.demo.repository.SalesOrderRepository;
 import com.businesspulse.demo.repository.PurchaseOrderRepository;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -46,7 +47,7 @@ public class DashboardController {
     }
 
     @GetMapping("/summary")
-    public Map<String, Object> getDashboardSummary() {
+    public Map<String, Object> getDashboardSummary(Authentication authentication) {
 
         Map<String, Long> departmentBreakdown = new LinkedHashMap<>();
 
@@ -60,7 +61,7 @@ public class DashboardController {
             );
         }
 
-        Double totalSalary =
+        BigDecimal totalSalary =
                 employeeRepository.getTotalSalaryExpenditure();
 
         Map<String, Object> response = new LinkedHashMap<>();
@@ -69,7 +70,15 @@ public class DashboardController {
         response.put("totalEmployees", employeeRepository.count());
         response.put("totalDepartments", departmentBreakdown.size());
         response.put("departmentBreakdown", departmentBreakdown);
-        response.put("totalSalaryExpenditure", totalSalary);
+
+        // Salary totals are only shared with admins
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMIN".equals(authority.getAuthority()));
+
+        if (isAdmin) {
+            response.put("totalSalaryExpenditure", totalSalary);
+        }
 
         // Sales statistics
         response.put("totalOrders", salesOrderRepository.count());

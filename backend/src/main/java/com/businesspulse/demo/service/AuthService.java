@@ -7,8 +7,10 @@ import com.businesspulse.demo.dto.RegisterRequest;
 import com.businesspulse.demo.entity.User;
 import com.businesspulse.demo.repository.UserRepository;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AuthService {
@@ -31,7 +33,8 @@ public class AuthService {
     public AuthResponse register(RegisterRequest request) {
 
         if (userRepository.existsByEmailIgnoreCase(request.getEmail())) {
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Email is already registered"
             );
         }
@@ -66,7 +69,8 @@ public class AuthService {
         User user = userRepository
                 .findByEmailIgnoreCase(request.getEmail())
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new ResponseStatusException(
+                                HttpStatus.UNAUTHORIZED,
                                 "Invalid email or password"
                         )
                 );
@@ -75,7 +79,8 @@ public class AuthService {
                 request.getPassword(),
                 user.getPassword())) {
 
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
                     "Invalid email or password"
             );
         }

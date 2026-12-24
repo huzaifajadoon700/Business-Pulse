@@ -6,6 +6,9 @@ import {
     X, RefreshCw, LoaderCircle
 } from 'lucide-vue-next';
 import api from '../services/api';
+import { useAuth } from '../stores/auth';
+
+const { isAdmin } = useAuth();
 
 const departments = ref([]);
 const loading = ref(false);
@@ -133,7 +136,7 @@ onMounted(fetchDepartments);
                 <p>Organize and manage your business departments.</p>
             </div>
 
-            <button class="primary-btn" @click="openAddModal">
+            <button v-if="isAdmin" class="primary-btn" @click="openAddModal">
                 <Plus :size="18" />
                 Add Department
             </button>
@@ -194,7 +197,7 @@ onMounted(fetchDepartments);
                             <th>DEPARTMENT</th>
                             <th>DESCRIPTION</th>
                             <th>CREATED DATE</th>
-                            <th>ACTIONS</th>
+                            <th v-if="isAdmin">ACTIONS</th>
                         </tr>
                     </thead>
 
@@ -214,7 +217,7 @@ onMounted(fetchDepartments);
 
                             <td>{{ department.createdAt || '—' }}</td>
 
-                            <td>
+                            <td v-if="isAdmin">
                                 <div class="actions">
                                     <button
                                         class="edit-btn"

@@ -5,6 +5,7 @@ import com.businesspulse.demo.entity.Department;
 import com.businesspulse.demo.entity.Employee;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
 import com.businesspulse.demo.repository.DepartmentRepository;
+import com.businesspulse.demo.repository.PayrollRepository;
 import com.businesspulse.demo.repository.EmployeeRepository;
 
 import org.junit.jupiter.api.AfterEach;
@@ -19,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -37,6 +39,9 @@ class EmployeeServiceTest {
 
     @Mock
     private ActivityLogService activityLogService;
+
+    @Mock
+    private PayrollRepository payrollRepository;
 
     @InjectMocks
     private EmployeeService employeeService;
@@ -57,7 +62,7 @@ class EmployeeServiceTest {
         employee.setName("Ali Khan");
         employee.setEmail("ali@example.com");
         employee.setDepartment("Engineering");
-        employee.setSalary(80000.0);
+        employee.setSalary(new BigDecimal("80000.00"));
         employee.setJoiningDate(LocalDate.of(2025, 1, 15));
     }
 
@@ -157,7 +162,7 @@ class EmployeeServiceTest {
         updatedEmployee.setName("Ahmed Khan");
         updatedEmployee.setEmail("ahmed@example.com");
         updatedEmployee.setDepartment("Engineering");
-        updatedEmployee.setSalary(95000.0);
+        updatedEmployee.setSalary(new BigDecimal("95000.00"));
         updatedEmployee.setJoiningDate(LocalDate.of(2025, 6, 1));
 
         when(employeeRepository.findById(1L))
@@ -173,7 +178,7 @@ class EmployeeServiceTest {
 
         assertEquals("Ahmed Khan", result.getName());
         assertEquals("ahmed@example.com", result.getEmail());
-        assertEquals(95000.0, result.getSalary());
+        assertEquals(new BigDecimal("95000.00"), result.getSalary());
         assertEquals(department, result.getDepartmentEntity());
 
         verify(activityLogService).logActivity(
@@ -204,5 +209,21 @@ class EmployeeServiceTest {
         );
 
         inOrder.verify(employeeRepository).delete(employee);
+    }
+
+    @Test
+    void deleteEmployeeShouldKeepEmployeesWithPayrollHistory() {
+
+        when(employeeRepository.findById(1L))
+                .thenReturn(Optional.of(employee));
+        when(payrollRepository.existsByEmployeeId(1L)).thenReturn(true);
+
+        assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> employeeService.deleteEmployee(1L)
+        );
+
+        verify(employeeRepository, never()).delete(any());
+        verifyNoInteractions(activityLogService);
     }
 }

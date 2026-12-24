@@ -1,6 +1,7 @@
 
 package com.businesspulse.demo.service;
 
+import com.businesspulse.demo.exception.ResourceNotFoundException;
 import com.businesspulse.demo.dto.InvoicePaymentRequest;
 import com.businesspulse.demo.dto.InvoiceRequest;
 import com.businesspulse.demo.entity.Invoice;
@@ -11,8 +12,10 @@ import com.businesspulse.demo.entity.SalesOrder;
 import com.businesspulse.demo.repository.InvoiceRepository;
 import com.businesspulse.demo.repository.SalesOrderRepository;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,13 +28,16 @@ public class InvoiceService {
 
     private final InvoiceRepository invoiceRepository;
     private final SalesOrderRepository salesOrderRepository;
+    private final ActivityLogService activityLogService;
 
     public InvoiceService(
             InvoiceRepository invoiceRepository,
-            SalesOrderRepository salesOrderRepository
+            SalesOrderRepository salesOrderRepository,
+            ActivityLogService activityLogService
     ) {
         this.invoiceRepository = invoiceRepository;
         this.salesOrderRepository = salesOrderRepository;
+        this.activityLogService = activityLogService;
     }
 
     // Create invoice from completed sales order
@@ -41,23 +47,26 @@ public class InvoiceService {
         SalesOrder order = salesOrderRepository.findById(
                 request.getSalesOrderId()
         ).orElseThrow(() ->
-                new RuntimeException("Sales order not found")
+                new ResourceNotFoundException("Sales order not found")
         );
 
         if (!"Completed".equalsIgnoreCase(order.getStatus())) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Invoice can only be generated for completed orders"
             );
         }
 
         if (invoiceRepository.existsBySalesOrderId(order.getId())) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "An invoice already exists for this sales order"
             );
         }
 
         if (order.getItems() == null || order.getItems().isEmpty()) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Cannot generate invoice for an order without items"
             );
         }
@@ -66,13 +75,15 @@ public class InvoiceService {
         LocalDate dueDate = request.getDueDate();
 
         if (invoiceDate == null || dueDate == null) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Invoice date and due date are required"
             );
         }
 
         if (dueDate.isBefore(invoiceDate)) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Due date cannot be before invoice date"
             );
         }
@@ -89,13 +100,15 @@ public class InvoiceService {
 
         if (discount.compareTo(BigDecimal.ZERO) < 0
                 || tax.compareTo(BigDecimal.ZERO) < 0) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Discount and tax cannot be negative"
             );
         }
 
         if (discount.compareTo(subtotal) > 0) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Discount cannot exceed subtotal"
             );
         }
@@ -105,7 +118,8 @@ public class InvoiceService {
                 .add(tax);
 
         if (grandTotal.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Invoice total must be greater than zero"
             );
         }
@@ -148,6 +162,14 @@ public class InvoiceService {
 
         Invoice savedInvoice = invoiceRepository.save(invoice);
 
+        activityLogService.logActivity(
+                "CREATE",
+                "INVOICE",
+                savedInvoice.getId(),
+                "Created invoice " + savedInvoice.getInvoiceNumber()
+                        + " for order #" + order.getId()
+        );
+
         // Initialize lazy collections before the transaction closes
         savedInvoice.getItems().size();
         savedInvoice.getPayments().size();
@@ -178,7 +200,7 @@ public class InvoiceService {
 
         return invoiceRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Invoice not found")
+                        new ResourceNotFoundException("Invoice not found")
                 );
     }
 
@@ -188,7 +210,7 @@ public class InvoiceService {
 
         Invoice invoice = invoiceRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Invoice not found")
+                        new ResourceNotFoundException("Invoice not found")
                 );
 
         invoice.getCustomer();
@@ -213,26 +235,39 @@ public class InvoiceService {
 
         Invoice invoice = invoiceRepository.findByIdForUpdate(invoiceId)
                 .orElseThrow(() ->
-                        new RuntimeException("Invoice not found")
+                        new ResourceNotFoundException("Invoice not found")
                 );
+
+        // Also covers orders cancelled before invoices were cancelled with them
+        if ("CANCELLED".equals(invoice.getPaymentStatus())
+                || "Cancelled".equalsIgnoreCase(
+                        invoice.getSalesOrder().getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot record a payment because the sales order was cancelled"
+            );
+        }
 
         BigDecimal amount = request.getAmount();
 
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Payment amount must be greater than zero"
             );
         }
 
         if (amount.compareTo(invoice.getBalance()) > 0) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Payment amount cannot exceed the remaining balance"
             );
         }
 
         if (request.getPaymentMethod() == null
                 || request.getPaymentMethod().isBlank()) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Payment method is required"
             );
         }
@@ -274,6 +309,14 @@ public class InvoiceService {
         }
 
         Invoice savedInvoice = invoiceRepository.save(invoice);
+
+        activityLogService.logActivity(
+                "PAYMENT",
+                "INVOICE",
+                savedInvoice.getId(),
+                "Recorded payment of " + amount.toPlainString()
+                        + " on invoice " + savedInvoice.getInvoiceNumber()
+        );
 
         // Ensure payment history is available in the response
         savedInvoice.getPayments().size();

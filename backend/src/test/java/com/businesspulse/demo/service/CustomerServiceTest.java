@@ -18,6 +18,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDate;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -132,7 +134,7 @@ class CustomerServiceTest {
                 .thenReturn(true);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ResponseStatusException.class,
                 () -> customerService.createCustomer(customer)
         );
 
@@ -192,7 +194,7 @@ class CustomerServiceTest {
                 .thenReturn(true);
 
         assertThrows(
-                IllegalArgumentException.class,
+                ResponseStatusException.class,
                 () -> customerService.updateCustomer(1L, updatedCustomer)
         );
 

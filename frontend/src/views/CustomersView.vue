@@ -8,6 +8,9 @@ import {
 } from 'lucide-vue-next'
 
 import api from '../services/api'
+import { useAuth } from '../stores/auth'
+
+const { isAdmin } = useAuth()
 
 const customers = ref([])
 const loading = ref(false)
@@ -274,6 +277,7 @@ onMounted(fetchCustomers)
                 </button>
 
                 <button
+                  v-if="isAdmin"
                   class="action-btn delete-btn"
                   title="Delete customer"
                   @click="deleteCustomer(customer)"

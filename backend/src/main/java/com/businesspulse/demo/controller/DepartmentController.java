@@ -3,6 +3,7 @@ package com.businesspulse.demo.controller;
 
 import com.businesspulse.demo.entity.Department;
 import com.businesspulse.demo.repository.DepartmentRepository;
+import com.businesspulse.demo.service.ActivityLogService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,9 +29,13 @@ import java.util.List;
 public class DepartmentController {
 
     private final DepartmentRepository departmentRepository;
+    private final ActivityLogService activityLogService;
 
-    public DepartmentController(DepartmentRepository departmentRepository) {
+    public DepartmentController(
+            DepartmentRepository departmentRepository,
+            ActivityLogService activityLogService) {
         this.departmentRepository = departmentRepository;
+        this.activityLogService = activityLogService;
     }
 
     @GetMapping
@@ -85,7 +90,16 @@ public class DepartmentController {
 
         department.setName(department.getName().trim());
 
-        return departmentRepository.save(department);
+        Department saved = departmentRepository.save(department);
+
+        activityLogService.logActivity(
+                "CREATE",
+                "DEPARTMENT",
+                saved.getId(),
+                "Created department: " + saved.getName()
+        );
+
+        return saved;
     }
 
     @PutMapping("/{id}")
@@ -125,7 +139,16 @@ public class DepartmentController {
         department.setName(newName);
         department.setDescription(updatedDepartment.getDescription());
 
-        return departmentRepository.save(department);
+        Department saved = departmentRepository.save(department);
+
+        activityLogService.logActivity(
+                "UPDATE",
+                "DEPARTMENT",
+                saved.getId(),
+                "Updated department: " + saved.getName()
+        );
+
+        return saved;
     }
 
     @DeleteMapping("/{id}")
@@ -149,5 +172,12 @@ public class DepartmentController {
         }
 
         departmentRepository.deleteById(id);
+
+        activityLogService.logActivity(
+                "DELETE",
+                "DEPARTMENT",
+                id,
+                "Deleted department #" + id
+        );
     }
 }

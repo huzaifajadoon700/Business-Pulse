@@ -1,13 +1,22 @@
 
 package com.businesspulse.demo.service;
 
+import com.businesspulse.demo.dto.OrderItemRequest;
+import com.businesspulse.demo.dto.SalesOrderRequest;
 import com.businesspulse.demo.entity.Customer;
+import com.businesspulse.demo.entity.Invoice;
+import com.businesspulse.demo.entity.OrderItem;
+import com.businesspulse.demo.entity.Product;
 import com.businesspulse.demo.entity.SalesOrder;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
 import com.businesspulse.demo.repository.CustomerRepository;
+import com.businesspulse.demo.repository.InventoryMovementRepository;
+import com.businesspulse.demo.repository.InvoiceRepository;
+import com.businesspulse.demo.repository.ProductRepository;
 import com.businesspulse.demo.repository.SalesOrderRepository;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -17,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -37,10 +47,35 @@ class SalesOrderServiceTest {
     private CustomerRepository customerRepository;
 
     @Mock
+    private ProductRepository productRepository;
+
+    @Mock
+    private InventoryMovementRepository movementRepository;
+
+    @Mock
+    private InvoiceRepository invoiceRepository;
+
+    @Mock
+    private NotificationService notificationService;
+
+    @Mock
     private ActivityLogService activityLogService;
 
     @InjectMocks
     private SalesOrderService salesOrderService;
+
+    private Product product;
+
+    @BeforeEach
+    void createProduct() {
+        product = new Product();
+        product.setId(1L);
+        product.setName("Test Product");
+        product.setSku("TEST-1");
+        product.setPrice(new BigDecimal("500.00"));
+        product.setStockQuantity(10);
+        product.setActive(true);
+    }
 
     @AfterEach
     void clearSecurityContext() {
@@ -57,13 +92,101 @@ class SalesOrderServiceTest {
 
     private SalesOrder createOrder(Customer customer) {
         SalesOrder order = new SalesOrder();
-        order.setId(1L);
+        ReflectionTestUtils.setField(order, "id", 1L);
         order.setCustomer(customer);
         order.setOrderDate(LocalDate.of(2026, 12, 14));
         order.setTotalAmount(new BigDecimal("1500.00"));
         order.setStatus("Pending");
         order.setNotes("Test order");
         return order;
+    }
+
+    private OrderItemRequest item(int quantity) {
+        return new OrderItemRequest(1L, quantity);
+    }
+
+    private SalesOrderRequest request(
+            String status, OrderItemRequest... items) {
+        return new SalesOrderRequest(
+                1L,
+                LocalDate.of(2026, 12, 14),
+                status,
+                "Updated notes",
+                List.of(items));
+    }
+
+    private void givenCustomerAndProduct() {
+        when(customerRepository.findById(1L))
+                .thenReturn(Optional.of(createCustomer()));
+        when(productRepository.findById(1L))
+                .thenReturn(Optional.of(product));
+    }
+
+    // The database assigns the ID on save
+    private void givenSaveReturnsOrder() {
+        when(salesOrderRepository.save(any(SalesOrder.class)))
+                .thenAnswer(invocation -> {
+                    SalesOrder order = invocation.getArgument(0);
+                    ReflectionTestUtils.setField(order, "id", 1L);
+                    return order;
+                });
+    }
+
+    private SalesOrder givenExistingOrder(String status) {
+        SalesOrder order = createOrder(createCustomer());
+        order.setStatus(status);
+        when(salesOrderRepository.findById(1L))
+                .thenReturn(Optional.of(order));
+        return order;
+    }
+
+    private void givenCompletedOrder() {
+        SalesOrder order = givenExistingOrder("Completed");
+
+        OrderItem orderItem = new OrderItem();
+        orderItem.setProduct(product);
+        orderItem.setQuantity(4);
+        order.addItem(orderItem);
+
+        givenSaveReturnsOrder();
+        when(productRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(product));
+    }
+
+    private Invoice givenCompletedOrderWithInvoice(String paidAmount) {
+        givenCompletedOrder();
+
+        Invoice invoice = new Invoice();
+        invoice.setInvoiceNumber("INV-1");
+        invoice.setGrandTotal(new BigDecimal("2000.00"));
+        invoice.setPaidAmount(new BigDecimal(paidAmount));
+        invoice.setBalance(
+                invoice.getGrandTotal().subtract(invoice.getPaidAmount()));
+
+        when(invoiceRepository.findBySalesOrderIdForUpdate(1L))
+                .thenReturn(Optional.of(invoice));
+        return invoice;
+    }
+
+    private void assertCreateRejected(SalesOrderRequest request) {
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> salesOrderService.createOrder(request)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verify(salesOrderRepository, never()).save(any());
+    }
+
+    private void assertUpdateRejected(
+            HttpStatus status, SalesOrderRequest request) {
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> salesOrderService.updateOrder(1L, request)
+        );
+
+        assertEquals(status, exception.getStatusCode());
+        verify(salesOrderRepository, never()).save(any());
     }
 
     // GET ALL ORDERS
@@ -133,16 +256,6 @@ class SalesOrderServiceTest {
     }
 
     @Test
-    void getOrdersByCustomer_shouldRejectNullCustomerId() {
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.getOrdersByCustomer(null)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-    }
-
-    @Test
     void getOrdersByCustomer_shouldThrowWhenCustomerDoesNotExist() {
         when(customerRepository.existsById(99L)).thenReturn(false);
 
@@ -158,23 +271,18 @@ class SalesOrderServiceTest {
 
     @Test
     void createOrder_shouldSaveOrderAndLogActivity() {
-        Customer customer = createCustomer();
-        SalesOrder order = createOrder(customer);
+        givenCustomerAndProduct();
+        givenSaveReturnsOrder();
 
-        when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
+        SalesOrder result = salesOrderService.createOrder(
+                request("Pending", item(3)));
 
-        when(salesOrderRepository.save(any(SalesOrder.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        SalesOrder result = salesOrderService.createOrder(order);
-
-        assertNotNull(result);
-        assertEquals(customer, result.getCustomer());
+        assertEquals("Test Customer", result.getCustomer().getName());
         assertEquals("Pending", result.getStatus());
         assertEquals(new BigDecimal("1500.00"), result.getTotalAmount());
+        assertEquals(1, result.getItems().size());
 
-        verify(salesOrderRepository).save(order);
+        verify(salesOrderRepository).save(result);
         verify(activityLogService).logActivity(
                 "SYSTEM",
                 "CREATE",
@@ -185,181 +293,80 @@ class SalesOrderServiceTest {
     }
 
     @Test
-    void createOrder_shouldRejectNullOrder() {
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.createOrder(null)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        verify(salesOrderRepository, never()).save(any());
-    }
-
-    @Test
-    void createOrder_shouldRejectMissingCustomerInformation() {
-        SalesOrder order = createOrder(null);
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.createOrder(order)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-    }
-
-    @Test
-    void createOrder_shouldRejectNullCustomerId() {
-        Customer customer = createCustomer();
-        customer.setId(null);
-
-        SalesOrder order = createOrder(customer);
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.createOrder(order)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-    }
-
-    @Test
     void createOrder_shouldThrowWhenCustomerDoesNotExist() {
-        Customer customer = createCustomer();
-        SalesOrder order = createOrder(customer);
-
         when(customerRepository.findById(1L))
                 .thenReturn(Optional.empty());
 
         assertThrows(
                 ResourceNotFoundException.class,
-                () -> salesOrderService.createOrder(order)
+                () -> salesOrderService.createOrder(request("Pending", item(1)))
         );
 
         verify(salesOrderRepository, never()).save(any());
     }
 
     @Test
-    void createOrder_shouldRejectZeroAmount() {
-        Customer customer = createCustomer();
-        SalesOrder order = createOrder(customer);
-        order.setTotalAmount(BigDecimal.ZERO);
+    void createOrder_shouldAlwaysStartAsPending() {
+        givenCustomerAndProduct();
+        givenSaveReturnsOrder();
 
-        when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.createOrder(order)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-    }
-
-    @Test
-    void createOrder_shouldRejectNullAmount() {
-        Customer customer = createCustomer();
-        SalesOrder order = createOrder(customer);
-        order.setTotalAmount(null);
-
-        when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
-
-        assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.createOrder(order)
-        );
-    }
-
-    @Test
-    void createOrder_shouldRejectNegativeAmount() {
-        Customer customer = createCustomer();
-        SalesOrder order = createOrder(customer);
-        order.setTotalAmount(new BigDecimal("-100.00"));
-
-        when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
-
-        assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.createOrder(order)
-        );
-    }
-
-    @Test
-    void createOrder_shouldDefaultBlankStatusToPending() {
-        Customer customer = createCustomer();
-        SalesOrder order = createOrder(customer);
-        order.setStatus(" ");
-
-        when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
-
-        when(salesOrderRepository.save(any(SalesOrder.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        SalesOrder result = salesOrderService.createOrder(order);
+        SalesOrder result = salesOrderService.createOrder(
+                request("Completed", item(1)));
 
         assertEquals("Pending", result.getStatus());
+        assertEquals(10, product.getStockQuantity());
     }
 
     @Test
-    void createOrder_shouldNormalizeStatus() {
-        Customer customer = createCustomer();
-        SalesOrder order = createOrder(customer);
-        order.setStatus("  cOmPlEtEd  ");
-
+    void createOrder_shouldRejectOrderWithoutItems() {
         when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
+                .thenReturn(Optional.of(createCustomer()));
 
-        when(salesOrderRepository.save(any(SalesOrder.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        SalesOrder result = salesOrderService.createOrder(order);
-
-        assertEquals("Completed", result.getStatus());
+        assertCreateRejected(request("Pending"));
     }
 
     @Test
-    void createOrder_shouldRejectInvalidStatus() {
-        Customer customer = createCustomer();
-        SalesOrder order = createOrder(customer);
-        order.setStatus("Shipped");
-
+    void createOrder_shouldRejectDuplicateProducts() {
         when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
+                .thenReturn(Optional.of(createCustomer()));
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.createOrder(order)
-        );
+        assertCreateRejected(request("Pending", item(1), item(2)));
+    }
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        verify(salesOrderRepository, never()).save(any());
+    @Test
+    void createOrder_shouldRejectInvalidQuantity() {
+        when(customerRepository.findById(1L))
+                .thenReturn(Optional.of(createCustomer()));
+
+        assertCreateRejected(request("Pending", item(0)));
+    }
+
+    @Test
+    void createOrder_shouldRejectInactiveProduct() {
+        givenCustomerAndProduct();
+        product.setActive(false);
+
+        assertCreateRejected(request("Pending", item(1)));
+    }
+
+    @Test
+    void createOrder_shouldRejectZeroTotal() {
+        givenCustomerAndProduct();
+        product.setPrice(BigDecimal.ZERO);
+
+        assertCreateRejected(request("Pending", item(1)));
     }
 
     // UPDATE ORDER
 
     @Test
     void updateOrder_shouldUpdateOrderAndLogActivity() {
-        Customer customer = createCustomer();
-        SalesOrder existingOrder = createOrder(customer);
+        givenExistingOrder("Pending");
+        givenCustomerAndProduct();
+        givenSaveReturnsOrder();
 
-        SalesOrder updatedOrder = createOrder(customer);
-        updatedOrder.setTotalAmount(new BigDecimal("2500.00"));
-        updatedOrder.setStatus("Processing");
-        updatedOrder.setNotes("Updated notes");
-
-        when(salesOrderRepository.findById(1L))
-                .thenReturn(Optional.of(existingOrder));
-
-        when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
-
-        when(salesOrderRepository.save(any(SalesOrder.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        SalesOrder result =
-                salesOrderService.updateOrder(1L, updatedOrder);
+        SalesOrder result = salesOrderService.updateOrder(
+                1L, request("  pRoCeSsInG ", item(5)));
 
         assertEquals(new BigDecimal("2500.00"), result.getTotalAmount());
         assertEquals("Processing", result.getStatus());
@@ -375,81 +382,113 @@ class SalesOrderServiceTest {
     }
 
     @Test
-    void updateOrder_shouldRejectNullOrder() {
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.updateOrder(1L, null)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-    }
-
-    @Test
-    void updateOrder_shouldRejectMissingCustomerInformation() {
-        SalesOrder updatedOrder = createOrder(null);
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.updateOrder(1L, updatedOrder)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-    }
-
-    @Test
     void updateOrder_shouldThrowWhenOrderDoesNotExist() {
-        Customer customer = createCustomer();
-        SalesOrder updatedOrder = createOrder(customer);
-
         when(salesOrderRepository.findById(99L))
                 .thenReturn(Optional.empty());
 
         assertThrows(
                 ResourceNotFoundException.class,
-                () -> salesOrderService.updateOrder(99L, updatedOrder)
+                () -> salesOrderService.updateOrder(
+                        99L, request("Pending", item(1)))
         );
     }
 
     @Test
     void updateOrder_shouldRejectInvalidStatus() {
-        Customer customer = createCustomer();
-        SalesOrder existingOrder = createOrder(customer);
-        SalesOrder updatedOrder = createOrder(customer);
-        updatedOrder.setStatus("Shipped");
+        givenExistingOrder("Pending");
 
-        when(salesOrderRepository.findById(1L))
-                .thenReturn(Optional.of(existingOrder));
-
-        when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.updateOrder(1L, updatedOrder)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertUpdateRejected(
+                HttpStatus.BAD_REQUEST, request("Shipped", item(1)));
     }
 
     @Test
-    void updateOrder_shouldRejectInvalidAmount() {
-        Customer customer = createCustomer();
-        SalesOrder existingOrder = createOrder(customer);
-        SalesOrder updatedOrder = createOrder(customer);
-        updatedOrder.setTotalAmount(BigDecimal.ZERO);
+    void updateOrder_shouldDeductStockWhenCompleted() {
+        givenExistingOrder("Pending");
+        givenCustomerAndProduct();
+        givenSaveReturnsOrder();
+        when(productRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(product));
 
-        when(salesOrderRepository.findById(1L))
-                .thenReturn(Optional.of(existingOrder));
+        SalesOrder result = salesOrderService.updateOrder(
+                1L, request("Completed", item(4)));
 
-        when(customerRepository.findById(1L))
-                .thenReturn(Optional.of(customer));
+        assertEquals("Completed", result.getStatus());
+        assertEquals(6, product.getStockQuantity());
+    }
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesOrderService.updateOrder(1L, updatedOrder)
-        );
+    @Test
+    void updateOrder_shouldRejectCompletionWithoutEnoughStock() {
+        givenExistingOrder("Pending");
+        givenCustomerAndProduct();
+        when(productRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(product));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertUpdateRejected(
+                HttpStatus.CONFLICT, request("Completed", item(11)));
+        assertEquals(10, product.getStockQuantity());
+    }
+
+    @Test
+    void updateOrder_shouldRejectChangesToCancelledOrder() {
+        givenExistingOrder("Cancelled");
+
+        assertUpdateRejected(
+                HttpStatus.CONFLICT, request("Pending", item(1)));
+    }
+
+    @Test
+    void updateOrder_shouldOnlyAllowCompletedOrderToBeCancelled() {
+        givenExistingOrder("Completed");
+
+        assertUpdateRejected(
+                HttpStatus.CONFLICT, request("Pending", item(1)));
+    }
+
+    // CANCEL COMPLETED ORDER
+
+    @Test
+    void cancelCompletedOrder_shouldRestoreStockAndCancelUnpaidInvoice() {
+        Invoice invoice = givenCompletedOrderWithInvoice("0.00");
+
+        SalesOrder result = salesOrderService.updateOrder(
+                1L, request("Cancelled", item(4)));
+
+        assertEquals("Cancelled", result.getStatus());
+        assertEquals(14, product.getStockQuantity());
+        assertEquals("CANCELLED", invoice.getPaymentStatus());
+        assertEquals(0, invoice.getBalance().signum());
+
+        verify(invoiceRepository).save(invoice);
+        verify(notificationService).create(
+                eq("Invoice Cancelled"), anyString(), eq("INVOICE"), any());
+    }
+
+    @Test
+    void cancelCompletedOrder_shouldKeepPaymentsAndFlagRefund() {
+        Invoice invoice = givenCompletedOrderWithInvoice("500.00");
+
+        salesOrderService.updateOrder(1L, request("Cancelled", item(4)));
+
+        assertEquals("CANCELLED", invoice.getPaymentStatus());
+        assertEquals(new BigDecimal("500.00"), invoice.getPaidAmount());
+        assertEquals(0, invoice.getBalance().signum());
+
+        verify(notificationService).create(
+                eq("Invoice Cancelled - Refund Due"),
+                contains("500.00"), eq("INVOICE"), any());
+    }
+
+    @Test
+    void cancelCompletedOrder_shouldWorkWithoutInvoice() {
+        givenCompletedOrder();
+        when(invoiceRepository.findBySalesOrderIdForUpdate(1L))
+                .thenReturn(Optional.empty());
+
+        SalesOrder result = salesOrderService.updateOrder(
+                1L, request("Cancelled", item(4)));
+
+        assertEquals("Cancelled", result.getStatus());
+        verify(invoiceRepository, never()).save(any());
     }
 
     // DELETE ORDER

@@ -46,6 +46,7 @@ const router = createRouter({
           path: 'employees',
           name: 'employees',
           component: EmployeesView,
+          beforeEnter: requireAdmin,
         },
         {
           path: 'departments',
@@ -66,6 +67,12 @@ const router = createRouter({
           path: 'invoices',
           name: 'invoices',
           component: InvoicesView,
+        },
+        {
+          path: 'payroll',
+          name: 'payroll',
+          component: () => import('../views/PayrollView.vue'),
+          beforeEnter: requireAdmin,
         },
         {
           path: 'reports',

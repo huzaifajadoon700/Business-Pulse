@@ -43,4 +43,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     @Query("SELECT i FROM Invoice i WHERE i.id = :id")
     @EntityGraph(attributePaths = {"customer", "items"})
     Optional<Invoice> findByIdForUpdate(@Param("id") Long id);
+
+    // Locks the invoice so a payment cannot be recorded while its order is cancelled
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoice i WHERE i.salesOrder.id = :salesOrderId")
+    Optional<Invoice> findBySalesOrderIdForUpdate(@Param("salesOrderId") Long salesOrderId);
 }

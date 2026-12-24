@@ -9,6 +9,9 @@ import {
 } from 'lucide-vue-next'
 
 import api from '../services/api'
+import { useAuth } from '../stores/auth'
+
+const { isAdmin } = useAuth()
 
 const orders = ref([])
 const customers = ref([])
@@ -470,7 +473,7 @@ onMounted(fetchData)
                   <Pencil :size="17" />
                 </button>
 
-                <button class="action-btn delete-btn" title="Delete order"
+                <button v-if="isAdmin" class="action-btn delete-btn" title="Delete order"
                   @click="deleteOrder(order)">
                   <Trash2 :size="17" />
                 </button>

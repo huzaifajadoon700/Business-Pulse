@@ -14,6 +14,7 @@ import {
   Truck,
   Receipt,
   FileText,
+  Banknote,
 } from 'lucide-vue-next'
 
 import { useRoute } from 'vue-router'
@@ -25,7 +26,8 @@ const { user } = useAuth()
 
 const menuItems = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { name: 'Employees', path: '/employees', icon: Users },
+  { name: 'Employees', path: '/employees', icon: Users, adminOnly: true },
+  { name: 'Payroll', path: '/payroll', icon: Banknote, adminOnly: true },
   { name: 'Departments', path: '/departments', icon: Building2 },
   { name: 'Customers', path: '/customers', icon: UserRound },
   { name: 'Orders', path: '/orders', icon: ShoppingCart },

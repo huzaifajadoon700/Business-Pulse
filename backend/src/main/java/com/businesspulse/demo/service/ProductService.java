@@ -17,12 +17,15 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final ProductCategoryRepository categoryRepository;
+    private final ActivityLogService activityLogService;
 
     public ProductService(
             ProductRepository productRepository,
-            ProductCategoryRepository categoryRepository) {
+            ProductCategoryRepository categoryRepository,
+            ActivityLogService activityLogService) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
+        this.activityLogService = activityLogService;
     }
 
     public List<Product> getAllProducts() {
@@ -64,7 +67,16 @@ public class ProductService {
         product.setSku(sku);
         product.setCategory(resolveCategory(product.getCategory()));
 
-        return productRepository.save(product);
+        Product saved = productRepository.save(product);
+
+        activityLogService.logActivity(
+                "CREATE",
+                "PRODUCT",
+                saved.getId(),
+                "Created product: " + saved.getName()
+        );
+
+        return saved;
     }
 
     public Product updateProduct(Long id, Product updatedProduct) {
@@ -88,12 +100,28 @@ public class ProductService {
         existingProduct.setLowStockThreshold(updatedProduct.getLowStockThreshold());
         existingProduct.setActive(updatedProduct.getActive());
 
-        return productRepository.save(existingProduct);
+        Product saved = productRepository.save(existingProduct);
+
+        activityLogService.logActivity(
+                "UPDATE",
+                "PRODUCT",
+                saved.getId(),
+                "Updated product: " + saved.getName()
+        );
+
+        return saved;
     }
 
     public void deleteProduct(Long id) {
         Product product = getProductById(id);
         productRepository.delete(product);
+
+        activityLogService.logActivity(
+                "DELETE",
+                "PRODUCT",
+                id,
+                "Deleted product: " + product.getName()
+        );
     }
 
     public List<Product> searchProducts(String name) {

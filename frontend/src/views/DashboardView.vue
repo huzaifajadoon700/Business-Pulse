@@ -33,7 +33,7 @@ import { useAuth } from '../stores/auth'
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend)
 const monthlyPerformance = ref([])
 
-const { user } = useAuth()
+const { isAdmin } = useAuth()
 
 const loading = ref(false)
 const error = ref('')
@@ -61,6 +61,7 @@ const recentActivities = ref([])
 const financeSummary = ref({
   totalRevenue: 0,
   totalExpenses: 0,
+  totalPayroll: 0,
   netProfit: 0,
 })
 
@@ -81,8 +82,6 @@ const maxMonthlyExpense = computed(() => {
   )
 })
 
-
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
 
 const formatCurrency = (amount) => {
   return new Intl.NumberFormat('en-PK', {
@@ -121,6 +120,7 @@ async function fetchFinanceAnalytics() {
     financeSummary.value = summaryResponse.data || {
       totalRevenue: 0,
       totalExpenses: 0,
+      totalPayroll: 0,
       netProfit: 0,
     }
 
@@ -140,7 +140,8 @@ async function fetchDashboard() {
     // Dashboard summary and salary analytics
     const [summaryResponse, salaryResponse] = await Promise.all([
       api.get('/dashboard/summary'),
-      api.get('/dashboard/salary-by-department'),
+      // Salary data is admin-only
+      isAdmin.value ? api.get('/dashboard/salary-by-department') : { data: [] },
     ])
 
     dashboard.value = {
@@ -305,12 +306,16 @@ const stats = computed(() => [
     icon: Building2,
     color: 'purple',
   },
-  {
-    title: 'Total Salary Expenditure',
-    value: formatCurrency(dashboard.value.totalSalaryExpenditure),
-    icon: Wallet,
-    color: 'green',
-  },
+  ...(isAdmin.value
+    ? [
+        {
+          title: 'Total Salary Expenditure',
+          value: formatCurrency(dashboard.value.totalSalaryExpenditure),
+          icon: Wallet,
+          color: 'green',
+        },
+      ]
+    : []),
   {
     title: 'Completed Revenue',
     value: formatCurrency(dashboard.value.totalRevenue),
@@ -426,7 +431,18 @@ onMounted(fetchDashboard)
           </div>
         </div>
 
+        <div v-if="isAdmin" class="finance-stat-card expense-card">
+          <div class="finance-stat-icon">
+            <Users :size="21" />
+          </div>
+          <div>
+            <p>Salaries Paid</p>
+            <h3>{{ loading ? '...' : formatCurrency(financeSummary.totalPayroll) }}</h3>
+          </div>
+        </div>
+
         <div
+          v-if="isAdmin"
           class="finance-stat-card"
           :class="Number(financeSummary.netProfit) >= 0 ? 'profit-card' : 'loss-card'"
         >
@@ -569,7 +585,7 @@ onMounted(fetchDashboard)
         </div>
       </div>
 
-      <div class="content-card">
+      <div v-if="isAdmin" class="content-card">
         <div class="card-heading">
           <h3>Salary by Department</h3>
           <span>Live data</span>
@@ -1487,7 +1503,7 @@ onMounted(fetchDashboard)
 
 .finance-stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 18px;
   margin-bottom: 20px;
 }

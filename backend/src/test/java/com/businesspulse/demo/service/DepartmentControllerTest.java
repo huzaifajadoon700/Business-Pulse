@@ -3,6 +3,7 @@ package com.businesspulse.demo.controller;
 
 import com.businesspulse.demo.entity.Department;
 import com.businesspulse.demo.repository.DepartmentRepository;
+import com.businesspulse.demo.service.ActivityLogService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,9 @@ class DepartmentControllerTest {
 
     @Mock
     private DepartmentRepository departmentRepository;
+
+    @Mock
+    private ActivityLogService activityLogService;
 
     @InjectMocks
     private DepartmentController departmentController;

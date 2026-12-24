@@ -30,6 +30,7 @@ public class SalesOrderService {
     private final InventoryMovementRepository movementRepository;
     private final ActivityLogService activityLogService;
     private final NotificationService notificationService;
+    private final InvoiceRepository invoiceRepository;
 
     public SalesOrderService(
             SalesOrderRepository salesOrderRepository,
@@ -37,7 +38,8 @@ public class SalesOrderService {
             ProductRepository productRepository,
             InventoryMovementRepository movementRepository,
             ActivityLogService activityLogService,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            InvoiceRepository invoiceRepository) {
 
         this.salesOrderRepository = salesOrderRepository;
         this.customerRepository = customerRepository;
@@ -45,6 +47,7 @@ public class SalesOrderService {
         this.movementRepository = movementRepository;
         this.activityLogService = activityLogService;
         this.notificationService = notificationService;
+        this.invoiceRepository = invoiceRepository;
     }
 
     private String getCurrentUserEmail() {
@@ -144,6 +147,7 @@ public class SalesOrderService {
             }
 
             restoreStock(order);
+            cancelInvoice(order);
             order.setStatus("Cancelled");
             order.setNotes(request.notes());
 
@@ -355,6 +359,38 @@ public class SalesOrderService {
                     updated,
                     "Stock restored after cancellation of order #" + order.getId());
         }
+    }
+
+    // Close the order's invoice so it is no longer owed or payable.
+    // Payments already received stay on record and are flagged for refund.
+    private void cancelInvoice(SalesOrder order) {
+
+        invoiceRepository.findBySalesOrderIdForUpdate(order.getId())
+                .ifPresent(invoice -> {
+
+                    invoice.setPaymentStatus("CANCELLED");
+                    invoice.setBalance(BigDecimal.ZERO);
+                    invoiceRepository.save(invoice);
+
+                    boolean refundDue = invoice.getPaidAmount()
+                            .compareTo(BigDecimal.ZERO) > 0;
+
+                    notificationService.create(
+                            refundDue
+                                    ? "Invoice Cancelled - Refund Due"
+                                    : "Invoice Cancelled",
+                            "Invoice " + invoice.getInvoiceNumber()
+                                    + " was cancelled with order #"
+                                    + order.getId() + "."
+                                    + (refundDue
+                                    ? " Refund due: "
+                                            + invoice.getPaidAmount()
+                                                    .toPlainString() + "."
+                                    : ""),
+                            "INVOICE",
+                            invoice.getId()
+                    );
+                });
     }
 
     private void saveMovement(

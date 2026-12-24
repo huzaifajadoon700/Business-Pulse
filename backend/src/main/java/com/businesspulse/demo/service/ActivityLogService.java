@@ -3,6 +3,8 @@ package com.businesspulse.demo.service;
 
 import com.businesspulse.demo.entity.ActivityLog;
 import com.businesspulse.demo.repository.ActivityLogRepository;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +19,25 @@ public class ActivityLogService {
             ActivityLogRepository activityLogRepository
     ) {
         this.activityLogRepository = activityLogRepository;
+    }
+
+    // Log an activity performed by the signed-in user
+    @Transactional
+    public void logActivity(
+            String action,
+            String entityType,
+            Long entityId,
+            String description
+    ) {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        String performedBy = authentication != null
+                && authentication.isAuthenticated()
+                ? authentication.getName()
+                : "SYSTEM";
+
+        logActivity(performedBy, action, entityType, entityId, description);
     }
 
     @Transactional

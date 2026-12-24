@@ -14,6 +14,9 @@ import {
 
 import productService from '../services/productService'
 import productCategoryService from '../services/productCategoryService'
+import { useAuth } from '../stores/auth'
+
+const { isAdmin } = useAuth()
 const categories = ref([])
 const categoriesLoading = ref(false)
 const products = ref([])
@@ -379,6 +382,7 @@ onMounted(() => {
                   </button>
 
                   <button
+                    v-if="isAdmin"
                     class="action-btn delete"
                     title="Delete product"
                     @click="deleteProduct(product)"

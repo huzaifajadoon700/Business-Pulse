@@ -5,11 +5,14 @@ import com.businesspulse.demo.entity.Employee;
 import com.businesspulse.demo.entity.Department;
 import com.businesspulse.demo.repository.EmployeeRepository;
 import com.businesspulse.demo.repository.DepartmentRepository;
+import com.businesspulse.demo.repository.PayrollRepository;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -19,15 +22,18 @@ public class EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
     private final ActivityLogService activityLogService;
+    private final PayrollRepository payrollRepository;
 
     public EmployeeService(
             EmployeeRepository employeeRepository,
             DepartmentRepository departmentRepository,
-            ActivityLogService activityLogService) {
+            ActivityLogService activityLogService,
+            PayrollRepository payrollRepository) {
 
         this.employeeRepository = employeeRepository;
         this.departmentRepository = departmentRepository;
         this.activityLogService = activityLogService;
+        this.payrollRepository = payrollRepository;
     }
 
     // Get all employees
@@ -115,6 +121,14 @@ public class EmployeeService {
     public void deleteEmployee(Long id) {
 
         Employee employee = getEmployeeById(id);
+
+        // Payroll history must stay complete
+        if (payrollRepository.existsByEmployeeId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This employee has payroll records and cannot be deleted"
+            );
+        }
 
         activityLogService.logActivity(
                 getCurrentUserEmail(),

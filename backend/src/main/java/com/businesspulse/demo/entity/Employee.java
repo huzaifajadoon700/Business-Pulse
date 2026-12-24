@@ -2,6 +2,7 @@
 package com.businesspulse.demo.entity;
 import jakarta.validation.constraints.*;
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -32,7 +33,9 @@ public class Employee {
 
     @NotNull(message = "Salary is required")
     @Positive(message = "Salary must be greater than zero")
-    private Double salary;
+    @Digits(integer = 10, fraction = 2, message = "Salary can have at most 2 decimal places")
+    @Column(precision = 12, scale = 2)
+    private BigDecimal salary;
 
     @NotNull(message = "Joining date is required")
     private LocalDate joiningDate;
@@ -72,11 +75,11 @@ public class Employee {
         this.department = department;
     }
 
-    public Double getSalary() {
+    public BigDecimal getSalary() {
         return salary;
     }
 
-    public void setSalary(Double salary) {
+    public void setSalary(BigDecimal salary) {
         this.salary = salary;
     }
 

@@ -2,8 +2,10 @@
 package com.businesspulse.demo.controller;
 
 import com.businesspulse.demo.repository.ExpenseRepository;
+import com.businesspulse.demo.repository.PayrollRepository;
 import com.businesspulse.demo.repository.SalesOrderRepository;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -15,17 +17,21 @@ public class FinanceDashboardController {
 
     private final ExpenseRepository expenseRepository;
     private final SalesOrderRepository salesOrderRepository;
+    private final PayrollRepository payrollRepository;
 
     public FinanceDashboardController(
             ExpenseRepository expenseRepository,
-            SalesOrderRepository salesOrderRepository
+            SalesOrderRepository salesOrderRepository,
+            PayrollRepository payrollRepository
     ) {
         this.expenseRepository = expenseRepository;
         this.salesOrderRepository = salesOrderRepository;
+        this.payrollRepository = payrollRepository;
     }
 
     @GetMapping("/finance-summary")
-    public ResponseEntity<Map<String, Object>> getFinanceSummary() {
+    public ResponseEntity<Map<String, Object>> getFinanceSummary(
+            Authentication authentication) {
 
         BigDecimal totalRevenue =
                 salesOrderRepository.getTotalAmountByStatus("COMPLETED");
@@ -33,14 +39,24 @@ public class FinanceDashboardController {
         BigDecimal totalExpenses =
                 expenseRepository.getTotalActiveExpenses();
 
-        BigDecimal netProfit =
-                totalRevenue.subtract(totalExpenses);
-
         Map<String, Object> result = new LinkedHashMap<>();
 
         result.put("totalRevenue", totalRevenue);
         result.put("totalExpenses", totalExpenses);
-        result.put("netProfit", netProfit);
+
+        // Net profit would reveal total salaries, so both are admin-only
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMIN".equals(authority.getAuthority()));
+
+        if (isAdmin) {
+            BigDecimal totalPayroll = payrollRepository.getTotalPaid();
+
+            result.put("totalPayroll", totalPayroll);
+            result.put("netProfit", totalRevenue
+                    .subtract(totalExpenses)
+                    .subtract(totalPayroll));
+        }
 
         return ResponseEntity.ok(result);
     }

@@ -6,6 +6,7 @@ const token = ref(localStorage.getItem('token'))
 
 export function useAuth() {
   const isAuthenticated = computed(() => !!token.value)
+  const isAdmin = computed(() => user.value?.role?.toUpperCase() === 'ADMIN')
 
   function setSession(data) {
     authService.saveSession(data)
@@ -38,6 +39,7 @@ export function useAuth() {
     user,
     token,
     isAuthenticated,
+    isAdmin,
     setSession,
     updateUser,
     logout,

@@ -22,6 +22,9 @@ import {
 } from 'lucide-vue-next'
 
 import invoiceService from '../services/invoiceService'
+import { useAuth } from '../stores/auth'
+
+const { isAdmin } = useAuth()
 
 const invoices = ref([])
 const completedOrders = ref([])
@@ -112,10 +115,9 @@ const stats = computed(() => {
   return {
     total: all.length,
 
-    invoiced: all.reduce(
-      (sum, invoice) => sum + Number(invoice.grandTotal || 0),
-      0,
-    ),
+    invoiced: all
+      .filter((invoice) => invoice.paymentStatus !== 'CANCELLED')
+      .reduce((sum, invoice) => sum + Number(invoice.grandTotal || 0), 0),
 
     collected: all.reduce(
       (sum, invoice) => sum + Number(invoice.paidAmount || 0),
@@ -169,8 +171,14 @@ const formatDate = (value) => {
   })
 }
 
+const canPay = (invoice) =>
+  invoice.paymentStatus !== 'CANCELLED' && Number(invoice.balance) > 0
+
 const statusClass = (status) => {
   switch (status) {
+    case 'CANCELLED':
+      return 'cancelled'
+
     case 'PAID':
       return 'paid'
 
@@ -187,6 +195,9 @@ const statusClass = (status) => {
 
 const statusLabel = (status) => {
   switch (status) {
+    case 'CANCELLED':
+      return 'Cancelled'
+
     case 'PAID':
       return 'Paid'
 
@@ -570,6 +581,7 @@ onMounted(fetchInvoices)
           <option value="UNPAID">Unpaid</option>
           <option value="PARTIALLY_PAID">Partially Paid</option>
           <option value="PAID">Paid</option>
+          <option value="CANCELLED">Cancelled</option>
         </select>
       </div>
 
@@ -669,7 +681,7 @@ onMounted(fetchInvoices)
                   </button>
 
                   <button
-                    v-if="Number(invoice.balance) > 0"
+                    v-if="isAdmin && canPay(invoice)"
                     class="table-action payment-action"
                     title="Record payment"
                     @click="openPaymentModal(invoice)"
@@ -1135,7 +1147,7 @@ onMounted(fetchInvoices)
           </button>
 
           <button
-            v-if="Number(selectedInvoice.balance) > 0"
+            v-if="isAdmin && canPay(selectedInvoice)"
             class="primary-btn"
             @click="openPaymentModal(selectedInvoice)"
           >
@@ -1510,6 +1522,11 @@ onMounted(fetchInvoices)
 .status-badge.partial {
   color: #b54708;
   background: #fffaeb;
+}
+
+.status-badge.cancelled {
+  color: #475467;
+  background: #f2f4f7;
 }
 
 .status-badge.unpaid {

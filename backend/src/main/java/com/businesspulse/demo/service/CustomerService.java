@@ -5,9 +5,11 @@ import com.businesspulse.demo.entity.Customer;
 import com.businesspulse.demo.repository.CustomerRepository;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -54,7 +56,10 @@ public class CustomerService {
     public Customer createCustomer(Customer customer) {
 
         if (customerRepository.existsByEmailIgnoreCase(customer.getEmail())) {
-            throw new IllegalArgumentException("Customer email already exists");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Customer email already exists"
+            );
         }
 
         Customer savedCustomer = customerRepository.save(customer);
@@ -77,7 +82,10 @@ public class CustomerService {
 
         if (customerRepository.existsByEmailIgnoreCase(updatedCustomer.getEmail())
                 && !existingCustomer.getEmail().equalsIgnoreCase(updatedCustomer.getEmail())) {
-            throw new IllegalArgumentException("Customer email already exists");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Customer email already exists"
+            );
         }
 
         existingCustomer.setName(updatedCustomer.getName());

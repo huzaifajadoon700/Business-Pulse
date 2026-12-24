@@ -18,12 +18,15 @@ public class ProductCategoryService {
 
     private final ProductCategoryRepository categoryRepository;
     private final ProductRepository productRepository;
+    private final ActivityLogService activityLogService;
 
     public ProductCategoryService(
             ProductCategoryRepository categoryRepository,
-            ProductRepository productRepository) {
+            ProductRepository productRepository,
+            ActivityLogService activityLogService) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
+        this.activityLogService = activityLogService;
     }
 
     public List<ProductCategory> getAllCategories() {
@@ -55,7 +58,16 @@ public class ProductCategoryService {
 
         category.setName(name);
 
-        return categoryRepository.save(category);
+        ProductCategory saved = categoryRepository.save(category);
+
+        activityLogService.logActivity(
+                "CREATE",
+                "PRODUCT_CATEGORY",
+                saved.getId(),
+                "Created product category: " + saved.getName()
+        );
+
+        return saved;
     }
 
     public ProductCategory updateCategory(
@@ -77,7 +89,16 @@ public class ProductCategoryService {
         existingCategory.setDescription(updatedCategory.getDescription());
         existingCategory.setActive(updatedCategory.getActive());
 
-        return categoryRepository.save(existingCategory);
+        ProductCategory saved = categoryRepository.save(existingCategory);
+
+        activityLogService.logActivity(
+                "UPDATE",
+                "PRODUCT_CATEGORY",
+                saved.getId(),
+                "Updated product category: " + saved.getName()
+        );
+
+        return saved;
     }
 
     public void deleteCategory(Long id) {
@@ -92,5 +113,12 @@ public class ProductCategoryService {
         }
 
         categoryRepository.delete(category);
+
+        activityLogService.logActivity(
+                "DELETE",
+                "PRODUCT_CATEGORY",
+                id,
+                "Deleted product category: " + category.getName()
+        );
     }
 }

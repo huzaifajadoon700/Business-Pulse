@@ -1,0 +1,1513 @@
+BusinessPulse — Complete Project Documentation & Development Handover
+
+1. Project Overview
+
+Project Name: BusinessPulse
+Project Type: Full-Stack Business Management / ERP System
+Primary Goal: Build a professional, modern, database-driven ERP system that manages the main operations of a small or medium-sized business.
+
+BusinessPulse is intended to be a real-world portfolio project, not just a basic CRUD application.
+
+The system should allow a business to manage:
+
+Employees and departments
+
+Customers
+
+Products and inventory
+
+Sales orders
+
+Suppliers and purchases
+
+Expenses and expense categories
+
+Invoices and payments
+
+Payroll and employee salaries
+
+Reports and analytics
+
+Users, authentication and permissions
+
+Notifications and activity logs
+
+The ultimate goal is to make BusinessPulse a complete, reliable, professional ERP application that can be demonstrated to recruiters, employers and clients.
+
+It should demonstrate practical skills in:
+
+Java and Spring Boot
+
+Vue.js
+
+REST API development
+
+PostgreSQL and database design
+
+Authentication and authorization
+
+Business logic and transaction management
+
+Financial calculations
+
+Data visualization
+
+PDF and CSV generation
+
+Docker and deployment
+
+Software architecture and maintainable code
+
+2. Technology Stack
+
+Backend
+
+Java 17
+
+Spring Boot 4.2.0
+
+Spring Security
+
+JWT authentication
+
+Spring Data JPA / Hibernate
+
+Maven
+
+Jakarta Validation
+
+REST APIs
+
+OpenPDF for PDF generation
+
+Frontend
+
+Vue 3
+
+JavaScript
+
+Vue Router
+
+Axios
+
+lucide-vue-next
+
+Chart.js / vue-chartjs
+
+CSS
+
+Database
+
+PostgreSQL
+
+pgAdmin 4
+
+Development Environment
+
+Windows 10
+
+Backend port: 8080
+
+Frontend port: 5173
+
+Backend API base: http://localhost:8080/api
+
+Frontend: http://localhost:5173
+
+Project root: D:\BusinessPulse
+
+Java 17
+
+Node.js
+
+Future Technologies
+
+Docker
+
+Docker Compose
+
+Git and GitHub
+
+GitHub Actions / CI-CD
+
+Cloud deployment
+
+Do not introduce additional technologies unnecessarily. First understand the existing implementation and use its established conventions.
+
+3. Architecture
+
+BusinessPulse follows a separate frontend/backend architecture.
+
+Backend architecture
+
+Typical package structure:
+
+com.businesspulse.demo
+
+controller/
+
+service/
+
+repository/
+
+entity/
+
+dto/
+
+config/
+
+security/
+
+exception/
+
+Responsibilities:
+
+Entity: Database entities and relationships.
+
+Repository: Database access using Spring Data JPA.
+
+Service: Business logic, validation and transaction handling.
+
+Controller: REST API endpoints and HTTP responses.
+
+DTO: Request and response data structures.
+
+Security: JWT authentication, authorization and role-based access.
+
+Do not place complex business logic inside controllers.
+
+Frontend architecture
+
+Existing frontend uses Vue 3 with a service-based structure.
+
+Typical structure:
+
+src/
+
+assets/
+
+components/
+
+layouts/
+
+router/
+
+services/
+
+stores/
+
+views/
+
+Important existing frontend files include:
+
+App.vue
+
+main.js
+
+AppHeader.vue
+
+AppSidebar.vue
+
+AppLayout.vue
+
+DashboardView.vue
+
+LoginView.vue
+
+EmployeesView.vue
+
+DepartmentsView.vue
+
+CustomersView.vue
+
+OrdersView.vue
+
+ProductsView.vue
+
+PurchasesView.vue
+
+ExpensesView.vue
+
+ExpenseCategoriesView.vue
+
+ReportsView.vue
+
+ActivityLogsView.vue
+
+SettingsView.vue
+
+UsersView.vue
+
+InvoicesView.vue
+
+Existing service files include:
+
+api.js
+
+auth.js
+
+productService.js
+
+productCategoryService.js
+
+purchaseService.js
+
+expenseService.js
+
+expenseCategoryService.js
+
+invoiceService.js
+
+The exact current directory structure must be checked against the actual project files before adding anything.
+
+4. Authentication and Authorization
+
+The application already has JWT-based authentication.
+
+Existing roles:
+
+ADMIN
+
+USER
+
+Expected behavior:
+
+Users log in with their credentials.
+
+JWT is used for authenticated API requests.
+
+Protected frontend routes require authentication.
+
+Backend endpoints enforce authorization.
+
+Admin-only functionality is restricted to administrators.
+
+Existing restrictions include:
+
+User management is admin-only.
+
+Activity logs are admin-only.
+
+Dashboard recent activity information is admin-only.
+
+Maintain backend security even if frontend buttons or pages are hidden.
+
+Never rely only on frontend role checks for security.
+
+5. Completed Modules and Features
+
+The following modules have already been implemented to a substantial level.
+
+Module 1 — Authentication and User Management
+
+Existing functionality:
+
+User registration
+
+Login
+
+JWT authentication
+
+Role-based access
+
+User management
+
+Admin-only user operations
+
+Protected routes
+
+Roles:
+
+ADMIN
+
+USER
+
+Module 2 — Employee Management
+
+Existing functionality:
+
+Employee CRUD
+
+Employee records
+
+Employee details
+
+Department association
+
+Salary-related employee information
+
+Employee management is also used by dashboard salary analytics.
+
+Module 3 — Department Management
+
+Existing functionality:
+
+Department CRUD
+
+Department information
+
+Employee-to-department association
+
+Department salary analytics
+
+Module 4 — Customer Management
+
+Existing functionality:
+
+Customer CRUD
+
+Customer records
+
+Customer association with sales orders and invoices
+
+Module 5 — Product Categories
+
+Existing functionality:
+
+Create categories
+
+View categories
+
+Update categories
+
+Activate/deactivate categories
+
+Module 6 — Product Management
+
+Existing product fields include:
+
+ID
+
+Name
+
+SKU
+
+Description
+
+Category
+
+Price
+
+Stock quantity
+
+Low-stock threshold
+
+Active status
+
+Timestamps
+
+Business rules:
+
+SKU must be unique.
+
+Products are associated with categories.
+
+Stock quantity should not be manually changed through ordinary product editing.
+
+Inventory adjustments should be handled through inventory functionality.
+
+Low-stock threshold is used for stock alerts.
+
+Module 7 — Inventory Management
+
+Existing functionality:
+
+Inventory adjustments
+
+Inventory movement history
+
+Stock increase and decrease
+
+Low-stock alerts
+
+Dashboard low-stock products
+
+Inventory adjustments use an InventoryAdjustmentRequest with:
+
+productId
+
+quantityChange
+
+reason
+
+Stock changes should be traceable through inventory movements.
+
+Module 8 — Sales Order Management
+
+Existing functionality:
+
+Create sales orders
+
+Add multiple products to an order
+
+Calculate order totals
+
+Track order items
+
+Customer association
+
+Order status management
+
+Sales order details
+
+Existing statuses:
+
+PENDING
+
+PROCESSING
+
+COMPLETED
+
+CANCELLED
+
+Important business rules:
+
+Completing an order deducts stock.
+
+Cancelling an order restores stock where applicable.
+
+Insufficient inventory must prevent invalid order completion.
+
+Stock changes must be handled safely.
+
+Order items store product, quantity, unit price and line total.
+
+Notifications are also generated for relevant order events.
+
+Module 9 — Purchase Management
+
+This module is implemented and the user confirmed it was working.
+
+Existing functionality:
+
+Supplier management
+
+Purchase order creation
+
+Multiple products per purchase order
+
+Unit cost handling
+
+Purchase order listing
+
+Search and status filtering
+
+Purchase details
+
+Partial receiving
+
+Full receiving
+
+Cancellation
+
+Purchase statistics
+
+Responsive frontend
+
+Purchase statuses:
+
+ORDERED
+
+PARTIALLY_RECEIVED
+
+RECEIVED
+
+Important business rules:
+
+Creating a purchase order must not immediately increase stock.
+
+Receiving purchased quantities increases stock.
+
+Partial receiving must work correctly.
+
+Each received quantity should create an inventory movement.
+
+Cancellation restrictions must be enforced.
+
+Purchase orders are associated with suppliers and products.
+
+A previous issue with GET /api/purchases returning HTTP 500 was fixed using appropriate entity fetching for supplier, items, products and categories.
+
+Module 10 — Expense Management
+
+Backend entities include:
+
+ExpenseCategory
+
+Expense
+
+Related DTOs:
+
+ExpenseCategoryRequest
+
+ExpenseRequest
+
+Repositories:
+
+ExpenseCategoryRepository
+
+ExpenseRepository
+
+Services:
+
+ExpenseCategoryService
+
+ExpenseService
+
+Controllers:
+
+ExpenseCategoryController
+
+ExpenseController
+
+Expense category endpoints:
+
+GET /api/expense-categories
+
+GET /api/expense-categories/active
+
+GET /api/expense-categories/{id}
+
+POST /api/expense-categories
+
+PUT /api/expense-categories/{id}
+
+PATCH /api/expense-categories/{id}/deactivate
+
+PATCH /api/expense-categories/{id}/activate
+
+Expense endpoints:
+
+GET /api/expenses
+
+GET /api/expenses/active
+
+GET /api/expenses/category/{categoryId}
+
+GET /api/expenses/{id}
+
+POST /api/expenses
+
+PUT /api/expenses/{id}
+
+PATCH /api/expenses/{id}/deactivate
+
+PATCH /api/expenses/{id}/activate
+
+Frontend:
+
+expenseCategoryService.js
+
+expenseService.js
+
+ExpenseCategoriesView.vue
+
+ExpensesView.vue
+
+The user confirmed these modules were working.
+
+Module 11 — Dashboard and Analytics
+
+Existing dashboard includes business KPIs and analytics.
+
+Employee and department metrics:
+
+Total employees
+
+Total departments
+
+Department breakdown
+
+Total salary expenditure
+
+Salary by department
+
+Sales metrics:
+
+Total orders
+
+Total order value
+
+Total revenue from completed orders
+
+Pending orders
+
+Completed orders
+
+Recent sales orders
+
+Inventory metrics:
+
+Low-stock count
+
+Low-stock products
+
+Purchase metrics:
+
+Total purchase orders
+
+Total purchase value excluding cancelled orders
+
+Purchase status counts
+
+Recent purchases with supplier names
+
+Additional analytics:
+
+Best-selling products (top five)
+
+Monthly performance (six months of sales and purchases)
+
+Finance dashboard endpoints:
+
+GET /api/dashboard/finance-summary
+
+GET /api/dashboard/expenses-by-category
+
+GET /api/dashboard/monthly-expenses
+
+Finance summary fields:
+
+totalRevenue
+
+totalExpenses
+
+netProfit
+
+Current net profit calculation is:
+
+Completed Sales Revenue - Active Expenses
+
+Important: This is a simplified calculation. It does not yet include all accounting concepts such as cost of goods sold, purchases, payroll liabilities, taxes and other adjustments. Do not present it as a complete accounting profit calculation without improving the underlying financial model.
+
+Dashboard frontend is DashboardView.vue.
+
+Do not rebuild the dashboard from scratch. Extend existing functionality without breaking existing cards, charts or API calls.
+
+Module 12 — Reports and Exporting
+
+Existing report endpoints include:
+
+GET /api/reports/summary
+
+GET /api/reports/orders-by-status
+
+GET /api/reports/top-customers
+
+GET /api/reports/monthly-orders
+
+GET /api/reports/sales?from=&to=
+
+GET /api/reports/purchases?from=&to=
+
+GET /api/reports/expenses?from=&to=
+
+GET /api/reports/{type}/export?format=csv|pdf&from=&to=
+
+Existing features:
+
+Sales reports
+
+Purchase reports
+
+Expense reports
+
+Date filters
+
+CSV exports
+
+PDF exports
+
+PDF generation uses OpenPDF 1.3.39.
+
+ReportExportService handles CSV and PDF generation.
+
+CSV exports include UTF-8 BOM for Excel compatibility.
+
+A date-formatting issue where Excel displayed dates as ##### was investigated. It was not considered a blocker and was left for later.
+
+Module 13 — Activity Logs
+
+Existing activity logging tracks relevant application actions.
+
+Admin-only functionality:
+
+View activity logs
+
+Dashboard recent activity information
+
+A SYSTEM fallback was previously added for cases where the acting user is not available.
+
+Module 14 — Notifications
+
+Existing notification functionality includes:
+
+Persistent notifications
+
+Unread notification count
+
+Unread notifications
+
+Mark individual notification as read
+
+Mark all as read
+
+Order-related notifications
+
+Low-stock notifications
+
+Known endpoints:
+
+/notifications
+
+/notifications/unread-count
+
+/notifications/unread
+
+/notifications/read-all
+
+The read-all endpoint uses PATCH and returns HTTP 204.
+
+Frontend behavior:
+
+Notification polling approximately every 30 seconds
+
+Unread count badge
+
+Notification icons for order and low-stock events
+
+The user previously investigated a bug involving the unread badge and mark-all-as-read behavior. Check the current implementation before assuming it is fully resolved.
+
+Module 15 — Global Search
+
+Existing header includes global search with Ctrl+K shortcut.
+
+Module 16 — Settings
+
+Existing SettingsView.vue is part of the application.
+
+Inspect the existing implementation before adding profile or configuration features.
+
+6. Invoice Management — Current Development Milestone
+
+Invoice Management is the latest module under development.
+
+Backend entities
+
+Three entities have been created:
+
+Invoice.java
+
+Fields and relationships include:
+
+ID
+
+invoiceNumber
+
+salesOrder
+
+customer
+
+invoiceDate
+
+dueDate
+
+subtotal
+
+discount
+
+tax
+
+grandTotal
+
+paidAmount
+
+balance
+
+paymentStatus
+
+notes
+
+items
+
+payments
+
+createdAt
+
+updatedAt
+
+The invoice has a unique invoice number and a unique sales order association.
+
+InvoiceItem.java
+
+Contains:
+
+invoice
+
+productName snapshot
+
+SKU snapshot
+
+quantity
+
+unitPrice
+
+lineTotal
+
+InvoicePayment.java
+
+Contains:
+
+invoice
+
+amount
+
+paymentDate
+
+paymentMethod
+
+referenceNumber
+
+notes
+
+createdAt
+
+Invoice business rules
+
+An invoice is created from a completed sales order.
+
+One sales order must not generate multiple invoices.
+
+Sales order items are copied into invoice item snapshots.
+
+Invoice totals include subtotal, discount, tax and grand total.
+
+Payment records update paidAmount and balance.
+
+Payment status is calculated as UNPAID, PARTIALLY_PAID or PAID.
+
+Invoice PDF must be downloadable.
+
+Existing invoice endpoints
+
+GET /api/invoices
+
+GET /api/invoices/{id}
+
+POST /api/invoices
+
+POST /api/invoices/{invoiceId}/payments
+
+GET /api/invoices/{id}/pdf
+
+GET /api/invoices/invoiced-order-ids
+
+The last endpoint was introduced to prevent already-invoiced sales orders from appearing in the invoice creation dropdown.
+
+Invoice frontend
+
+Files:
+
+invoiceService.js
+
+InvoicesView.vue
+
+Existing UI includes:
+
+Invoice statistics
+
+Invoice search
+
+Payment status filter
+
+Invoice table
+
+Create invoice modal
+
+Completed sales order dropdown
+
+Invoice date and due date
+
+Discount
+
+Tax
+
+Notes
+
+Invoice total preview
+
+Record payment modal
+
+Invoice details modal
+
+Invoice items
+
+Payment history
+
+PDF download
+
+Payment statuses:
+
+PAID
+
+PARTIALLY_PAID
+
+UNPAID
+
+Currency shown in the UI is PKR.
+
+Invoice bugs already fixed
+
+Invoice listing had a LazyInitializationException involving invoice payments.
+
+Invoice PDF download had a LazyInitializationException involving invoice payments.
+
+The PDF service was updated with a read-only transaction and explicit lazy relationship loading.
+
+The user confirmed PDF download was working.
+
+Duplicate invoice filtering was added through the invoiced-order-ids endpoint and frontend filtering logic.
+
+Invoice work requiring verification
+
+Before considering this module fully complete, verify:
+
+Invoice creation
+
+Duplicate sales order prevention
+
+Invoice list and details
+
+PDF download
+
+Payment creation
+
+Partial payment
+
+Full payment
+
+Payment amount validation
+
+Correct balance calculation
+
+Invoice status updates
+
+Page refresh after payments
+
+Empty states and error handling
+
+Router and sidebar integration
+
+Important: Router and sidebar integration has not been confirmed in the available handover. Inspect the actual files and add the Invoices route/menu item if missing. Do not assume it is already present.
+
+7. Remaining and Planned Modules
+
+The next suggested module is Payroll Management.
+
+It has not yet been implemented or confirmed.
+
+Module 17 — Payroll Management
+
+Suggested functionality:
+
+Generate monthly payroll
+
+Select employee
+
+Select month and year
+
+Basic salary
+
+Allowances
+
+Bonuses
+
+Deductions
+
+Net salary
+
+Payroll status
+
+Payment record
+
+Payroll history
+
+Payslip PDF
+
+Suggested statuses:
+
+DRAFT
+
+PROCESSED
+
+PAID
+
+Suggested calculation:
+
+Net Salary = Basic Salary + Allowances + Bonuses - Deductions
+
+Important design considerations:
+
+Prevent duplicate payroll records for the same employee and payroll period.
+
+Store a salary snapshot so historical payroll is not changed when an employee's current salary changes.
+
+Validate all financial amounts.
+
+Ensure payroll payments cannot exceed the outstanding amount.
+
+Keep payment history.
+
+Decide how payroll affects expense reporting and financial dashboards.
+
+Ensure proper transaction handling.
+
+Before implementation, inspect Employee.java and its salary fields. Do not invent entity field names.
+
+Other possible future modules
+
+These are proposals, not confirmed completed features.
+
+Module 18 — Accounting and Finance Improvements
+
+Better profit calculations
+
+Cost of goods sold
+
+Financial transactions
+
+Accounts payable
+
+Accounts receivable
+
+Cash flow
+
+Tax calculations
+
+Financial summaries
+
+Module 19 — Product Image Management
+
+Upload product images
+
+Display images in product listing and details
+
+Image validation and storage
+
+Handle missing images gracefully
+
+Module 20 — Advanced Inventory
+
+Stock valuation
+
+Stock movement reports
+
+Inventory adjustment audit
+
+Reorder levels
+
+More detailed inventory analytics
+
+Module 21 — Advanced Reporting
+
+Payroll reports
+
+Invoice reports
+
+Profit and loss report
+
+Cash flow report
+
+Inventory valuation report
+
+More filtering and date ranges
+
+Module 22 — ERP Quality Improvements
+
+Pagination
+
+Sorting
+
+Better validation
+
+Better error handling
+
+Responsive UI
+
+Empty states
+
+Loading states
+
+Performance improvements
+
+Security checks
+
+Audit consistency
+
+Check which features already exist before implementing them.
+
+8. UI and Design Requirements
+
+The application should look like a modern professional business ERP.
+
+Design direction:
+
+Clean, modern, light professional interface
+
+Consistent sidebar and header
+
+Dashboard KPI cards
+
+Tables with search and filters
+
+Well-designed modal forms
+
+Responsive layouts
+
+Clear status indicators
+
+Lucide icons
+
+Professional spacing and typography
+
+Consistent button styles
+
+Useful loading, error and empty states
+
+Avoid:
+
+Unnecessary visual complexity
+
+Inconsistent colors
+
+Repeated UI components
+
+Oversized forms
+
+Unnecessary animations
+
+Replacing working screens without a reason
+
+Maintain the existing design language.
+
+9. Database and Business Logic Rules
+
+These rules are important throughout development.
+
+Use proper foreign keys and entity relationships.
+
+Use BigDecimal for monetary calculations in Java.
+
+Do not use floating-point types for financial amounts.
+
+Validate request data using Jakarta Validation and service-level business rules.
+
+Use database constraints for important uniqueness rules.
+
+Handle financial and inventory operations transactionally.
+
+Avoid duplicate records where business rules prohibit them.
+
+Avoid lazy-loading problems in API responses and PDF generation.
+
+Use DTOs where appropriate instead of exposing complex entity graphs.
+
+Prevent infinite JSON serialization loops.
+
+Do not silently swallow exceptions.
+
+Do not trust frontend validation alone.
+
+Protect admin-only operations on the backend.
+
+Maintain inventory movement history.
+
+Preserve historical invoice, order and payroll snapshots.
+
+10. Git and Development Workflow
+
+The project is developed incrementally with Git.
+
+Every completed module or meaningful milestone should have a useful commit message.
+
+Examples:
+
+feat: implement payroll management
+
+feat: add employee payslip PDF generation
+
+feat: improve invoice payment processing
+
+fix: resolve invoice lazy loading issue
+
+feat: add inventory valuation reports
+
+refactor: improve dashboard analytics
+
+Do not claim a commit was created. Provide the Git commands and let the user execute them.
+
+11. How to Continue Development Module by Module
+
+Follow this workflow for every new module.
+
+Step 1 — Inspect Existing Project
+
+Before writing code:
+
+Inspect existing related entities.
+
+Inspect repositories.
+
+Inspect services.
+
+Inspect controllers.
+
+Inspect DTOs.
+
+Inspect frontend services.
+
+Inspect Vue views.
+
+Inspect router and sidebar.
+
+Inspect database relationships.
+
+Never assume a class or endpoint is missing just because it was not mentioned in this document.
+
+Step 2 — Plan the Module
+
+Explain:
+
+What will be developed
+
+Which backend files are needed
+
+Which frontend files are needed
+
+Database changes
+
+API endpoints
+
+Business rules
+
+How it connects to existing modules
+
+Avoid unnecessary redesign.
+
+Step 3 — Backend Implementation
+
+Implement related backend files together:
+
+Entities
+
+DTOs
+
+Repositories
+
+Services
+
+Controllers
+
+Validation
+
+Security
+
+Exception handling
+
+Use complete updated files when changing existing files.
+
+Step 4 — Backend Testing
+
+Test:
+
+Create
+
+Read
+
+Update
+
+Delete/deactivate where applicable
+
+Validation
+
+Invalid IDs
+
+Unauthorized access
+
+Relationships
+
+Business rules
+
+Database persistence
+
+Use Swagger/Postman or existing API testing workflow.
+
+Step 5 — Frontend Implementation
+
+Implement:
+
+Service file
+
+View
+
+Forms
+
+Tables
+
+Filters
+
+Search
+
+Modals
+
+Status labels
+
+Loading/error states
+
+Router integration
+
+Sidebar integration
+
+Use the existing design.
+
+Step 6 — End-to-End Testing
+
+Verify frontend and backend together.
+
+Check that:
+
+Data saves correctly.
+
+Data loads correctly.
+
+Updates appear immediately.
+
+Calculations are correct.
+
+Related modules remain functional.
+
+No API returns unexpected 4xx or 5xx responses.
+
+Step 7 — Commit
+
+After the user confirms the module is working:
+
+Provide a meaningful Git commit command.
+
+Move to the next module.
+
+12. Important Instructions for Claude
+
+The user wants to continue this project module by module.
+
+Follow these rules strictly:
+
+Do not rebuild the entire project.
+
+Do not repeat modules that are already implemented.
+
+Do not replace working files unnecessarily.
+
+Always inspect existing code before making changes.
+
+If you do not have a file's current source code, ask the user for that exact file.
+
+Do not invent existing code, field names, API endpoints or database relationships.
+
+Do not ask the user to resend code already available in the current conversation or accessible project files.
+
+Give complete updated files when modifying files, not disconnected snippets.
+
+Keep backend implementation organized and provide related files together.
+
+After backend testing, proceed to frontend.
+
+Keep existing functionality working.
+
+Explain errors in simple English or Roman Urdu.
+
+Keep explanations concise and practical.
+
+When a module works, provide its commit message automatically.
+
+Do not ask for unnecessary confirmation at every small step.
+
+When the user says "move on" or "aagy barho", proceed to the next planned task.
+
+Do not claim a feature is complete until it has been tested or confirmed.
+
+Clearly distinguish implemented, pending and unverified features.
+
+Do not make assumptions about code that you have not inspected.
+
+Keep the final application professional and suitable for a software engineering portfolio.
+
+13. Final Project Goal
+
+The final BusinessPulse application should be a complete, professional ERP platform with:
+
+Authentication and role management
+
+Employee and department management
+
+Customer management
+
+Product and category management
+
+Inventory management
+
+Sales order management
+
+Purchase and supplier management
+
+Expense management
+
+Invoice management
+
+Payroll management
+
+Finance and accounting analytics
+
+Dashboard and reporting
+
+PDF and CSV exports
+
+Notifications
+
+Activity logs
+
+Secure APIs
+
+Responsive frontend
+
+PostgreSQL database
+
+Dockerized deployment
+
+CI/CD pipeline
+
+Production deployment
+
+The application should be stable, maintainable, secure, well-structured and demonstrable.
+
+Main priority: Complete the remaining modules without breaking the existing working modules.
+
+First Task for Claude
+
+Start by reviewing the actual BusinessPulse project files and repository.
+
+Do not immediately start coding.
+
+Inspect the project structure.
+
+Verify the completed modules.
+
+Verify Invoice Management, including route/sidebar integration and duplicate filtering.
+
+Identify any missing or broken functionality.
+
+Prepare a clear completed/pending checklist.
+
+Then continue with Payroll Management as the next suggested module, following the module-by-module workflow.
+
+Remember: this is an existing project with substantial development already completed. Continue from the existing codebase rather than starting a new project.

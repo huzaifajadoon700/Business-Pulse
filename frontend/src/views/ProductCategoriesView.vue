@@ -6,6 +6,9 @@ import {
   AlertTriangle, Search, CheckCircle, Ban,
 } from 'lucide-vue-next'
 import productCategoryService from '../services/productCategoryService'
+import { useAuth } from '../stores/auth'
+
+const { isAdmin } = useAuth()
 
 const categories = ref([])
 const loading = ref(false)
@@ -254,7 +257,7 @@ onMounted(fetchCategories)
                     <Ban v-if="category.active" :size="16" />
                     <CheckCircle v-else :size="16" />
                   </button>
-                  <button class="action-btn delete" title="Delete" @click="deleteCategory(category)">
+                  <button v-if="isAdmin" class="action-btn delete" title="Delete" @click="deleteCategory(category)">
                     <Trash2 :size="16" />
                   </button>
                 </div>

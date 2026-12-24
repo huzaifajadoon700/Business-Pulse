@@ -59,6 +59,24 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
 
+                        // Salary data and staff records are admin-only
+                        .requestMatchers(
+                                "/api/employees",
+                                "/api/employees/**",
+                                "/api/dashboard/salary-by-department"
+                        ).hasRole("ADMIN")
+
+                        // Only admins can change departments
+                        .requestMatchers(HttpMethod.POST, "/api/departments/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/departments/**").hasRole("ADMIN")
+
+                        // Only admins can record payments
+                        .requestMatchers(HttpMethod.POST, "/api/invoices/*/payments").hasRole("ADMIN")
+
+                        // Only admins can delete records (anyone can dismiss a notification)
+                        .requestMatchers(HttpMethod.DELETE, "/api/notifications/**").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/**").hasRole("ADMIN")
+
                         // All other endpoints require authentication
                         .anyRequest().authenticated()
                 )
@@ -70,6 +88,16 @@ public class SecurityConfig {
                                         "Unauthorized"
                                 )
                         )
+                        // Write the 403 directly: sendError would re-enter the
+                        // filter chain as an anonymous request and become a 401.
+                        .accessDeniedHandler((request, response, deniedException) -> {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType("application/json");
+                            response.getWriter().write(
+                                    "{\"status\":403,\"error\":\"Forbidden\","
+                                            + "\"message\":\"Admin access required\"}"
+                            );
+                        })
                 )
 
                 .sessionManagement(session -> session
