@@ -2,7 +2,9 @@
 package com.businesspulse.demo.repository;
 
 import com.businesspulse.demo.entity.SalesOrder;
+
 import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -11,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -126,4 +129,30 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
         ORDER BY SUM(i.quantity) DESC
         """)
     List<Object[]> getBestSellingProducts();
+
+    @EntityGraph(attributePaths = {
+            "customer",
+            "items",
+            "items.product",
+            "items.product.category"
+    })
+    @Query("""
+            SELECT o FROM SalesOrder o
+            WHERE LOWER(o.status) = 'completed'
+            AND o.orderDate BETWEEN :from AND :to
+            """)
+    List<SalesOrder> findCompletedBetween(
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
+
+    // One row: number of completed orders without an invoice, and their value
+    @Query("""
+            SELECT COUNT(o.id), COALESCE(SUM(o.totalAmount), 0)
+            FROM SalesOrder o
+            WHERE LOWER(o.status) = 'completed'
+            AND NOT EXISTS (
+                SELECT i.id FROM Invoice i WHERE i.salesOrder = o
+            )
+            """)
+    List<Object[]> getCompletedWithoutInvoice();
 }

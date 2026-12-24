@@ -46,6 +46,12 @@ const pages = [
   { name: 'Dashboard', path: '/', keywords: 'home overview' },
   { name: 'Employees', path: '/employees', keywords: 'staff team', adminOnly: true },
   { name: 'Payroll', path: '/payroll', keywords: 'salary payslip', adminOnly: true },
+  {
+    name: 'Accounting',
+    path: '/accounting',
+    keywords: 'profit loss cash flow tax receivable payable',
+    adminOnly: true,
+  },
   { name: 'Departments', path: '/departments', keywords: 'organization' },
   { name: 'Customers', path: '/customers', keywords: 'clients' },
   { name: 'Orders', path: '/orders', keywords: 'sales purchases' },

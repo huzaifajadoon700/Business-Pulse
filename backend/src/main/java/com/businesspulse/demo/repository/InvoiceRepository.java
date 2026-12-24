@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,4 +49,42 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Invoice i WHERE i.salesOrder.id = :salesOrderId")
     Optional<Invoice> findBySalesOrderIdForUpdate(@Param("salesOrderId") Long salesOrderId);
+
+    // Valid invoices only: older cancelled orders can still have an open invoice
+    @Query("""
+            SELECT i FROM Invoice i
+            JOIN FETCH i.customer
+            WHERE i.paymentStatus <> 'CANCELLED'
+            AND LOWER(i.salesOrder.status) <> 'cancelled'
+            AND i.balance > 0
+            ORDER BY i.dueDate, i.id
+            """)
+    List<Invoice> findUnpaid();
+
+    @Query("""
+            SELECT i FROM Invoice i
+            JOIN FETCH i.customer
+            WHERE i.paymentStatus <> 'CANCELLED'
+            AND LOWER(i.salesOrder.status) <> 'cancelled'
+            AND i.invoiceDate <= :to
+            ORDER BY i.invoiceDate
+            """)
+    List<Invoice> findValidUntil(@Param("to") LocalDate to);
+
+    // Sales order ID and invoice discount
+    @Query("""
+            SELECT i.salesOrder.id, i.discount FROM Invoice i
+            WHERE i.paymentStatus <> 'CANCELLED' AND i.discount > 0
+            """)
+    List<Object[]> getDiscountsByOrder();
+
+    @Query("""
+            SELECT i FROM Invoice i
+            JOIN FETCH i.customer
+            WHERE i.paidAmount > 0
+            AND (i.paymentStatus = 'CANCELLED'
+                OR LOWER(i.salesOrder.status) = 'cancelled')
+            ORDER BY i.id
+            """)
+    List<Invoice> findCancelledWithPayments();
 }

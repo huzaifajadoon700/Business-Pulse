@@ -2,9 +2,13 @@
 package com.businesspulse.demo.repository;
 
 import com.businesspulse.demo.entity.Expense;
+
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.List;
 
@@ -46,4 +50,8 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
         ORDER BY month
         """, nativeQuery = true)
     List<Object[]> getMonthlyExpenseTotals();
+
+    @EntityGraph(attributePaths = "category")
+    List<Expense> findByActiveTrueAndExpenseDateBetween(
+            LocalDate from, LocalDate to);
 }

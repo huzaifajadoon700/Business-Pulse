@@ -1,6 +1,7 @@
 package com.businesspulse.demo.repository;
 
 import com.businesspulse.demo.entity.Payroll;
+import com.businesspulse.demo.entity.PayrollPayment;
 
 import jakarta.persistence.LockModeType;
 
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,4 +38,14 @@ public interface PayrollRepository extends JpaRepository<Payroll, Long> {
 
     @Query("SELECT COALESCE(SUM(p.paidAmount), 0) FROM Payroll p")
     BigDecimal getTotalPaid();
+
+    @Query("SELECT p FROM Payroll p WHERE p.status <> 'DRAFT'")
+    List<Payroll> findProcessed();
+
+    @Query("""
+            SELECT p FROM PayrollPayment p
+            JOIN FETCH p.payroll
+            WHERE p.paymentDate <= :to
+            """)
+    List<PayrollPayment> findPaymentsUntil(@Param("to") LocalDate to);
 }

@@ -1,6 +1,6 @@
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import {
   FileText,
   Plus,
@@ -58,6 +58,7 @@ const invoiceForm = ref({
   invoiceDate: today,
   dueDate: getDateAfterDays(14),
   discount: 0,
+  taxRate: '',
   tax: 0,
   notes: '',
 })
@@ -136,6 +137,18 @@ const selectedOrder = computed(() => {
     (order) => String(order.id) === String(invoiceForm.value.salesOrderId),
   )
 })
+
+// Fill in the tax amount from the percentage, after the discount
+watch(
+  () => [invoiceForm.value.taxRate, invoiceForm.value.discount, selectedOrder.value?.totalAmount],
+  () => {
+    const { taxRate, discount } = invoiceForm.value
+    if (taxRate === '') return
+
+    const taxable = Number(selectedOrder.value?.totalAmount || 0) - Number(discount || 0)
+    invoiceForm.value.tax = Math.max(0, Math.round(taxable * Number(taxRate)) / 100)
+  },
+)
 
 const invoicePreviewTotal = computed(() => {
   const subtotal = Number(selectedOrder.value?.totalAmount || 0)
@@ -280,6 +293,7 @@ async function openCreateModal() {
     invoiceDate: today,
     dueDate: getDateAfterDays(14),
     discount: 0,
+    taxRate: '',
     tax: 0,
     notes: '',
   }
@@ -799,9 +813,24 @@ onMounted(fetchInvoices)
             </div>
 
             <div class="form-group">
-              <label>Tax (PKR)</label>
+              <label for="tax-rate">Tax Rate (%)</label>
               <input
+                id="tax-rate"
+                v-model="invoiceForm.taxRate"
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                placeholder="e.g. 18"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="tax-amount">Tax (PKR)</label>
+              <input
+                id="tax-amount"
                 v-model.number="invoiceForm.tax"
+                @input="invoiceForm.taxRate = ''"
                 type="number"
                 min="0"
                 step="0.01"

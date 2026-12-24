@@ -4,6 +4,7 @@ package com.businesspulse.demo.controller;
 import com.businesspulse.demo.repository.ExpenseRepository;
 import com.businesspulse.demo.repository.PayrollRepository;
 import com.businesspulse.demo.repository.SalesOrderRepository;
+import com.businesspulse.demo.service.AccountingReportService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -18,15 +19,18 @@ public class FinanceDashboardController {
     private final ExpenseRepository expenseRepository;
     private final SalesOrderRepository salesOrderRepository;
     private final PayrollRepository payrollRepository;
+    private final AccountingReportService accountingReportService;
 
     public FinanceDashboardController(
             ExpenseRepository expenseRepository,
             SalesOrderRepository salesOrderRepository,
-            PayrollRepository payrollRepository
+            PayrollRepository payrollRepository,
+            AccountingReportService accountingReportService
     ) {
         this.expenseRepository = expenseRepository;
         this.salesOrderRepository = salesOrderRepository;
         this.payrollRepository = payrollRepository;
+        this.accountingReportService = accountingReportService;
     }
 
     @GetMapping("/finance-summary")
@@ -53,9 +57,10 @@ public class FinanceDashboardController {
             BigDecimal totalPayroll = payrollRepository.getTotalPaid();
 
             result.put("totalPayroll", totalPayroll);
-            result.put("netProfit", totalRevenue
-                    .subtract(totalExpenses)
-                    .subtract(totalPayroll));
+            // Same figure as the accounting page: includes product costs
+            result.put("netProfit", accountingReportService
+                    .getProfitAndLoss(null, null)
+                    .netProfit());
         }
 
         return ResponseEntity.ok(result);

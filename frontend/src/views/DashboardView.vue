@@ -452,6 +452,7 @@ onMounted(fetchDashboard)
           <div>
             <p>Net Profit / Loss</p>
             <h3>{{ loading ? '...' : formatCurrency(financeSummary.netProfit) }}</h3>
+            <RouterLink to="/accounting" class="finance-link">After product costs. See details</RouterLink>
           </div>
         </div>
       </div>
@@ -1538,6 +1539,13 @@ onMounted(fetchDashboard)
   margin: 0;
   font-size: 19px;
   overflow-wrap: anywhere;
+}
+
+.finance-link {
+  display: inline-block;
+  margin-top: 5px;
+  color: #64748b;
+  font-size: 11px;
 }
 
 .revenue-card .finance-stat-icon {

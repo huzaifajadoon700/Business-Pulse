@@ -16,6 +16,7 @@ import {
   Receipt,
   FileText,
   Banknote,
+  Landmark,
 } from 'lucide-vue-next'
 
 import { useRoute } from 'vue-router'
@@ -33,6 +34,7 @@ const menuItems = [
   { name: 'Customers', path: '/customers', icon: UserRound },
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Invoices', path: '/invoices', icon: FileText },
+  { name: 'Accounting', path: '/accounting', icon: Landmark, adminOnly: true },
   { name: 'Reports', path: '/reports', icon: ChartNoAxesCombined },
   { name: 'Users', path: '/users', icon: Users, adminOnly: true },
   { name: 'Products', path: '/products', icon: Package },
