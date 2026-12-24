@@ -2,6 +2,8 @@
 package com.businesspulse.demo.service;
 
 import com.businesspulse.demo.dto.InventoryAdjustmentRequest;
+import com.businesspulse.demo.dto.ProductCostRequest;
+import com.businesspulse.demo.dto.ReorderSettingsRequest;
 import com.businesspulse.demo.entity.InventoryMovement;
 import com.businesspulse.demo.entity.Product;
 import com.businesspulse.demo.repository.InventoryMovementRepository;
@@ -14,11 +16,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
 @Transactional
 public class InventoryService {
+
+    private static final Set<String> ADJUSTMENT_CATEGORIES = Set.of(
+            "DAMAGED", "LOST", "COUNT_CORRECTION", "RETURNED", "OTHER");
 
     private final ProductRepository productRepository;
     private final InventoryMovementRepository movementRepository;
@@ -41,12 +50,7 @@ public class InventoryService {
             InventoryAdjustmentRequest request
     ) {
 
-        Product product = productRepository
-                .findByIdForUpdate(request.productId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Product not found"
-                ));
+        Product product = findForUpdate(request.productId());
 
         int change = request.quantityChange();
 
@@ -56,6 +60,15 @@ public class InventoryService {
                     "Quantity change cannot be zero"
             );
         }
+
+        if (change < 0 && request.unitCost() != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Unit cost can only be entered when adding stock"
+            );
+        }
+
+        String category = normalizeCategory(request.category());
 
         int previousQuantity = product.getStockQuantity() == null
                 ? 0
@@ -69,6 +82,19 @@ public class InventoryService {
                     "Insufficient stock. Available quantity: "
                             + previousQuantity
             );
+        }
+
+        BigDecimal unitCost = request.unitCost() != null
+                ? request.unitCost()
+                : product.getAverageCost();
+
+        if (change > 0) {
+            product.setAverageCost(InventoryCosting.averageAfterStockIn(
+                    product.getAverageCost(),
+                    previousQuantity,
+                    change,
+                    unitCost
+            ));
         }
 
         product.setStockQuantity(newQuantity);
@@ -91,17 +117,15 @@ public class InventoryService {
         movement.setPreviousQuantity(previousQuantity);
         movement.setNewQuantity(newQuantity);
         movement.setReason(reason);
+        movement.setMovementType(InventoryMovement.ADJUSTMENT);
+        movement.setAdjustmentCategory(category);
+        movement.setUnitCost(unitCost);
+
+        String performedBy = getCurrentUserEmail();
+        movement.setPerformedBy(performedBy);
 
         InventoryMovement savedMovement =
                 movementRepository.save(movement);
-
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        String performedBy = authentication != null
-                && authentication.isAuthenticated()
-                ? authentication.getName()
-                : "SYSTEM";
 
         activityLogService.logActivity(
                 performedBy,
@@ -115,6 +139,91 @@ public class InventoryService {
         );
 
         return savedMovement;
+    }
+
+    public Product updateReorderSettings(
+            Long productId, ReorderSettingsRequest request) {
+
+        Product product = findForUpdate(productId);
+
+        product.setLowStockThreshold(request.lowStockThreshold());
+        product.setReorderQuantity(request.reorderQuantity());
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "UPDATE_REORDER_LEVEL",
+                "INVENTORY",
+                product.getId(),
+                "Reorder level for " + product.getName()
+                        + " (" + product.getSku() + ") set to "
+                        + request.lowStockThreshold()
+                        + (request.reorderQuantity() == null
+                        ? ""
+                        : ", reorder quantity " + request.reorderQuantity())
+        );
+
+        return product;
+    }
+
+    // Corrects a wrong or missing cost. Stock quantity does not change.
+    public Product updateCost(Long productId, ProductCostRequest request) {
+
+        Product product = findForUpdate(productId);
+        BigDecimal previousCost = product.getAverageCost();
+
+        product.setAverageCost(
+                request.unitCost().setScale(4, RoundingMode.HALF_UP));
+
+        activityLogService.logActivity(
+                getCurrentUserEmail(),
+                "UPDATE_COST",
+                "INVENTORY",
+                product.getId(),
+                "Cost price for " + product.getName()
+                        + " (" + product.getSku() + "): "
+                        + (previousCost == null
+                        ? "not set"
+                        : previousCost.toPlainString())
+                        + " -> " + request.unitCost().toPlainString()
+                        + ". Reason: " + request.reason().trim()
+        );
+
+        return product;
+    }
+
+    private Product findForUpdate(Long productId) {
+        return productRepository.findByIdForUpdate(productId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Product not found"
+                ));
+    }
+
+    private String normalizeCategory(String category) {
+
+        if (category == null || category.isBlank()) {
+            return "OTHER";
+        }
+
+        String normalized = category.trim().toUpperCase(Locale.ROOT);
+
+        if (!ADJUSTMENT_CATEGORIES.contains(normalized)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid adjustment category"
+            );
+        }
+
+        return normalized;
+    }
+
+    private String getCurrentUserEmail() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        return authentication != null && authentication.isAuthenticated()
+                ? authentication.getName()
+                : "SYSTEM";
     }
 
     @Transactional(readOnly = true)

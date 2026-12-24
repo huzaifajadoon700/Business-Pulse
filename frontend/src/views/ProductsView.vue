@@ -46,6 +46,7 @@ const emptyForm = () => ({
   description: '',
   categoryId: '',
   price: '',
+  averageCost: '',
   stockQuantity: 0,
   lowStockThreshold: 5,
   active: true,
@@ -151,6 +152,11 @@ async function saveProduct() {
     return
   }
 
+  if (!editingId.value && Number(form.value.averageCost) < 0) {
+    error.value = 'Cost price cannot be negative.'
+    return
+  }
+
   saving.value = true
   const payload = {
     name: form.value.name.trim(),
@@ -163,6 +169,11 @@ async function saveProduct() {
     stockQuantity: Number(form.value.stockQuantity),
     lowStockThreshold: Number(form.value.lowStockThreshold),
     active: form.value.active,
+  }
+
+  // After creation the cost is kept up to date by purchases
+  if (!editingId.value && form.value.averageCost !== '') {
+    payload.averageCost = Number(form.value.averageCost)
   }
 
   try {
@@ -458,6 +469,17 @@ onMounted(() => {
                 step="0.01"
                 placeholder="2500"
                 required
+              />
+            </div>
+
+            <div v-if="!editingId" class="form-group">
+              <label>Cost Price (PKR)</label>
+              <input
+                v-model="form.averageCost"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="What you pay per unit"
               />
             </div>
 

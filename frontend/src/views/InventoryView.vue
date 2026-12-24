@@ -8,6 +8,7 @@ import {
 
 import productService from '../services/productService'
 import inventoryService from '../services/inventoryService'
+import { ADJUSTMENT_CATEGORIES, MOVEMENT_TYPES } from '../utils/inventoryLabels'
 
 const products = ref([])
 const history = ref([])
@@ -21,6 +22,8 @@ const form = ref({
   productId: '',
   movementType: 'IN',
   quantity: 1,
+  category: 'OTHER',
+  unitCost: '',
   reason: '',
 })
 
@@ -89,7 +92,16 @@ async function adjustStock() {
     return
   }
 
-  const quantityChange = form.value.movementType === 'IN'
+  const isStockIn = form.value.movementType === 'IN'
+  const unitCost =
+    isStockIn && form.value.unitCost !== '' ? Number(form.value.unitCost) : null
+
+  if (unitCost !== null && unitCost < 0) {
+    error.value = 'Unit cost cannot be negative.'
+    return
+  }
+
+  const quantityChange = isStockIn
     ? Number(form.value.quantity)
     : -Number(form.value.quantity)
 
@@ -100,11 +112,15 @@ async function adjustStock() {
       productId: Number(form.value.productId),
       quantityChange,
       reason: form.value.reason.trim(),
+      category: form.value.category,
+      unitCost,
     })
 
     success.value = 'Stock adjusted successfully.'
 
     form.value.quantity = 1
+    form.value.unitCost = ''
+    form.value.category = 'OTHER'
     form.value.reason = ''
 
     await fetchData()
@@ -217,6 +233,27 @@ onMounted(fetchData)
             <input v-model.number="form.quantity" type="number" min="1" step="1" required />
           </div>
 
+          <div v-if="form.movementType === 'IN'" class="form-group">
+            <label for="unit-cost">Unit Cost (PKR)</label>
+            <input
+              id="unit-cost"
+              v-model="form.unitCost"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Leave empty to use the current average cost"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="adjustment-category">Category *</label>
+            <select id="adjustment-category" v-model="form.category">
+              <option v-for="(label, value) in ADJUSTMENT_CATEGORIES" :key="value" :value="value">
+                {{ label }}
+              </option>
+            </select>
+          </div>
+
           <div class="form-group">
             <label>Reason *</label>
             <textarea
@@ -293,6 +330,7 @@ onMounted(fetchData)
               <th>Date</th>
               <th>Product</th>
               <th>SKU</th>
+              <th>Type</th>
               <th>Previous Stock</th>
               <th>Change</th>
               <th>New Stock</th>
@@ -304,6 +342,7 @@ onMounted(fetchData)
               <td>{{ formatDate(item.createdAt) }}</td>
               <td><strong>{{ item.product?.name || '—' }}</strong></td>
               <td>{{ item.product?.sku || '—' }}</td>
+              <td>{{ MOVEMENT_TYPES[item.movementType] || '—' }}</td>
               <td>{{ item.previousQuantity }}</td>
               <td>
                 <span class="change" :class="item.quantityChange > 0 ? 'increase' : 'decrease'">

@@ -124,9 +124,15 @@ public class SalesOrderService {
         return saved;
     }
 
+    // Lock before loading, so one order cannot be completed or cancelled twice.
+    private SalesOrder lockOrder(Long id) {
+        salesOrderRepository.findByIdForUpdate(id);
+        return getOrderById(id);
+    }
+
     public SalesOrder updateOrder(Long id, SalesOrderRequest request) {
 
-        SalesOrder order = getOrderById(id);
+        SalesOrder order = lockOrder(id);
 
         String currentStatus = order.getStatus();
         String requestedStatus = normalizeStatus(request.status());
@@ -318,6 +324,9 @@ public class SalesOrderService {
 
             int updated = previous - quantity;
 
+            // Keep the cost of this sale, even if the average changes later.
+            item.setUnitCost(product.getAverageCost());
+
             product.setStockQuantity(updated);
             productRepository.save(product);
 
@@ -328,7 +337,10 @@ public class SalesOrderService {
                     -quantity,
                     previous,
                     updated,
-                    "Stock deducted for completed order #" + order.getId());
+                    "Stock deducted for completed order #" + order.getId(),
+                    InventoryMovement.SALE,
+                    item.getUnitCost(),
+                    order.getId());
         }
     }
 
@@ -349,6 +361,12 @@ public class SalesOrderService {
             int previous = product.getStockQuantity();
             int updated = previous + item.getQuantity();
 
+            // Returned units come back at the cost they were sold at.
+            product.setAverageCost(InventoryCosting.averageAfterStockIn(
+                    product.getAverageCost(),
+                    previous,
+                    item.getQuantity(),
+                    item.getUnitCost()));
             product.setStockQuantity(updated);
             productRepository.save(product);
 
@@ -357,7 +375,10 @@ public class SalesOrderService {
                     item.getQuantity(),
                     previous,
                     updated,
-                    "Stock restored after cancellation of order #" + order.getId());
+                    "Stock restored after cancellation of order #" + order.getId(),
+                    InventoryMovement.SALE_RETURN,
+                    item.getUnitCost(),
+                    order.getId());
         }
     }
 
@@ -398,7 +419,10 @@ public class SalesOrderService {
             int change,
             int previous,
             int updated,
-            String reason) {
+            String reason,
+            String type,
+            BigDecimal unitCost,
+            Long orderId) {
 
         InventoryMovement movement = new InventoryMovement();
         movement.setProduct(product);
@@ -406,6 +430,10 @@ public class SalesOrderService {
         movement.setPreviousQuantity(previous);
         movement.setNewQuantity(updated);
         movement.setReason(reason);
+        movement.setMovementType(type);
+        movement.setUnitCost(unitCost);
+        movement.setReferenceId(orderId);
+        movement.setPerformedBy(getCurrentUserEmail());
 
         movementRepository.save(movement);
     }
@@ -429,7 +457,7 @@ public class SalesOrderService {
 
     public void deleteOrder(Long id) {
 
-        SalesOrder order = getOrderById(id);
+        SalesOrder order = lockOrder(id);
 
         if ("Completed".equalsIgnoreCase(order.getStatus())) {
             throw new ResponseStatusException(

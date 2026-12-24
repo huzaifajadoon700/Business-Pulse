@@ -53,6 +53,11 @@ const pages = [
   { name: 'Products', path: '/products', keywords: 'inventory items' },
   { name: 'Product Categories', path: '/product-categories', keywords: 'categories' },
   { name: 'Inventory', path: '/inventory', keywords: 'stock adjustments' },
+  {
+    name: 'Stock Reports',
+    path: '/stock-reports',
+    keywords: 'valuation movements reorder audit',
+  },
   { name: 'Settings', path: '/settings', keywords: 'preferences' },
   { name: 'Users', path: '/users', keywords: 'accounts', adminOnly: true },
   {

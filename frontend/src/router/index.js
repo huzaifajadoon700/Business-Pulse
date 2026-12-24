@@ -113,6 +113,11 @@ const router = createRouter({
           component: InventoryView,
         },
         {
+          path: 'stock-reports',
+          name: 'StockReports',
+          component: () => import('../views/StockReportsView.vue'),
+        },
+        {
           path: 'suppliers',
           name: 'Suppliers',
           component: SuppliersView,

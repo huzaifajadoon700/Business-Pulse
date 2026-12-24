@@ -2,8 +2,10 @@
 package com.businesspulse.demo.repository;
 
 import com.businesspulse.demo.entity.SalesOrder;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -32,6 +34,10 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     })
     @Override
     Optional<SalesOrder> findById(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM SalesOrder o WHERE o.id = :id")
+    Optional<SalesOrder> findByIdForUpdate(@Param("id") Long id);
 
     @EntityGraph(attributePaths = {
             "customer",

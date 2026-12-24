@@ -219,6 +219,10 @@ function closeFormModal() {
   error.value = ''
 }
 
+const isCancelling = computed(() =>
+  Boolean(editingOrder.value) && form.value.status === 'Cancelled'
+)
+
 function validateForm() {
   if (!form.value.customerId) {
     error.value = 'Please select a customer.'
@@ -229,6 +233,9 @@ function validateForm() {
     error.value = 'Please add at least one product.'
     return false
   }
+
+  // Cancelling returns stock, so low stock must not block it
+  if (isCancelling.value) return true
 
   for (const item of form.value.items) {
     const product = getProduct(item.productId)
@@ -557,7 +564,7 @@ onMounted(fetchData)
               <select
                 :value="item.productId"
                 @change="updateProduct(index, $event.target.value)"
-                required
+                :required="!isCancelling"
               >
                 <option value="" disabled>Select product</option>
                 <option
@@ -597,7 +604,7 @@ onMounted(fetchData)
                   v-model.number="item.quantity"
                   type="number"
                   min="1"
-                  :max="getProduct(item.productId)?.stockQuantity || 1"
+                  :max="isCancelling ? undefined : getProduct(item.productId)?.stockQuantity || 1"
                   required
                 />
 

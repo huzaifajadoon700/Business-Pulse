@@ -56,6 +56,16 @@ public class Product {
     @Column(nullable = false)
     private Integer lowStockThreshold = 5;
 
+    // How many units to order when stock is low. Empty means "work it out".
+    @Min(value = 1, message = "Reorder quantity must be at least 1")
+    private Integer reorderQuantity;
+
+    // Weighted average cost per unit. Empty means the cost is not known yet.
+    @DecimalMin(value = "0.00", message = "Cost price cannot be negative")
+    @Digits(integer = 10, fraction = 4)
+    @Column(precision = 14, scale = 4)
+    private BigDecimal averageCost;
+
     @NotNull
     @Column(nullable = false)
     private Boolean active = true;
@@ -141,6 +151,22 @@ public class Product {
 
     public void setLowStockThreshold(Integer lowStockThreshold) {
         this.lowStockThreshold = lowStockThreshold;
+    }
+
+    public Integer getReorderQuantity() {
+        return reorderQuantity;
+    }
+
+    public void setReorderQuantity(Integer reorderQuantity) {
+        this.reorderQuantity = reorderQuantity;
+    }
+
+    public BigDecimal getAverageCost() {
+        return averageCost;
+    }
+
+    public void setAverageCost(BigDecimal averageCost) {
+        this.averageCost = averageCost;
     }
 
     public Boolean getActive() {

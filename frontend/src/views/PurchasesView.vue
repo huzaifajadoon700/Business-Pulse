@@ -31,7 +31,7 @@ const selectedPurchase = ref(null)
 const form = ref({
   supplierId: '',
   notes: '',
-  items: [{ productId: '', quantity: 1, unitCost: 0 }]
+  items: [{ productId: '', quantity: 1, unitCost: '' }]
 })
 
 const receiveItems = ref([])
@@ -140,7 +140,7 @@ const addItem = () => {
   form.value.items.push({
     productId: '',
     quantity: 1,
-    unitCost: 0
+    unitCost: ''
   })
 }
 
@@ -156,7 +156,10 @@ const onProductChange = (item) => {
   )
 
   if (product) {
-    item.unitCost = Number(product.price || 0)
+    // Suggest what we usually pay. The selling price is not a cost.
+    item.unitCost = product.averageCost == null
+      ? ''
+      : Number(Number(product.averageCost).toFixed(2))
   }
 }
 
@@ -164,7 +167,7 @@ const resetForm = () => {
   form.value = {
     supplierId: '',
     notes: '',
-    items: [{ productId: '', quantity: 1, unitCost: 0 }]
+    items: [{ productId: '', quantity: 1, unitCost: '' }]
   }
 }
 
@@ -181,6 +184,7 @@ const createPurchase = async () => {
       form.value.items.some(item =>
         !item.productId ||
         Number(item.quantity) <= 0 ||
+        item.unitCost === '' ||
         Number(item.unitCost) < 0
       )) {
     error.value = 'Please enter valid product, quantity and unit cost.'

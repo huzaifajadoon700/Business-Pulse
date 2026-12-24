@@ -464,6 +464,30 @@ class SalesOrderServiceTest {
     }
 
     @Test
+    void completedOrder_shouldKeepCostAndReturnStockAtThatCost() {
+        givenCustomerAndProduct();
+        SalesOrder order = createOrder(createCustomer());
+        product.setAverageCost(new BigDecimal("300.0000"));
+        when(salesOrderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(productRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(product));
+        givenSaveReturnsOrder();
+
+        salesOrderService.updateOrder(1L, request("Completed", item(4)));
+
+        assertEquals(new BigDecimal("300.0000"),
+                order.getItems().get(0).getUnitCost());
+
+        // Six units left, now bought at another price
+        product.setAverageCost(new BigDecimal("350.0000"));
+        salesOrderService.updateOrder(1L, request("Cancelled", item(4)));
+
+        // (6 x 350 + 4 x 300) / 10
+        assertEquals(new BigDecimal("330.0000"), product.getAverageCost());
+        assertEquals(10, product.getStockQuantity());
+    }
+
+    @Test
     void cancelCompletedOrder_shouldKeepPaymentsAndFlagRefund() {
         Invoice invoice = givenCompletedOrderWithInvoice("500.00");
 

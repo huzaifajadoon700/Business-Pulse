@@ -167,7 +167,7 @@ public class PurchaseOrderService {
             Long purchaseId,
             PurchaseReceiveRequest request
     ) {
-        PurchaseOrder order = getPurchaseById(purchaseId);
+        PurchaseOrder order = lockPurchase(purchaseId);
 
         if ("CANCELLED".equals(order.getStatus())) {
             throw new ResponseStatusException(
@@ -233,6 +233,12 @@ public class PurchaseOrderService {
             int previousQuantity = product.getStockQuantity();
             int newQuantity = previousQuantity + quantityToReceive;
 
+            product.setAverageCost(InventoryCosting.averageAfterStockIn(
+                    product.getAverageCost(),
+                    previousQuantity,
+                    quantityToReceive,
+                    item.getUnitCost()
+            ));
             product.setStockQuantity(newQuantity);
             productRepository.save(product);
 
@@ -248,6 +254,10 @@ public class PurchaseOrderService {
             movement.setReason(
                     "Purchase Order #" + order.getId() + " received"
             );
+            movement.setMovementType(InventoryMovement.PURCHASE);
+            movement.setUnitCost(item.getUnitCost());
+            movement.setReferenceId(order.getId());
+            movement.setPerformedBy(getCurrentUserEmail());
 
             inventoryMovementRepository.save(movement);
         }
@@ -291,7 +301,7 @@ public class PurchaseOrderService {
 
     @Transactional
     public PurchaseOrder cancelPurchase(Long id) {
-        PurchaseOrder order = getPurchaseById(id);
+        PurchaseOrder order = lockPurchase(id);
 
         if ("RECEIVED".equals(order.getStatus())
                 || "CANCELLED".equals(order.getStatus())) {
@@ -321,6 +331,12 @@ public class PurchaseOrderService {
         );
 
         return saved;
+    }
+
+    // Lock before loading, so two requests cannot receive the same items.
+    private PurchaseOrder lockPurchase(Long id) {
+        purchaseOrderRepository.findByIdForUpdate(id);
+        return getPurchaseById(id);
     }
 
     private String clean(String value) {

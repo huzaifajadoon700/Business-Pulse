@@ -1,13 +1,18 @@
 
 package com.businesspulse.demo.service;
 
+import com.businesspulse.demo.entity.InventoryMovement;
 import com.businesspulse.demo.entity.Product;
 import com.businesspulse.demo.entity.ProductCategory;
+import com.businesspulse.demo.repository.InventoryMovementRepository;
 import com.businesspulse.demo.repository.ProductCategoryRepository;
 import com.businesspulse.demo.repository.ProductRepository;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -18,14 +23,17 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final ProductCategoryRepository categoryRepository;
     private final ActivityLogService activityLogService;
+    private final InventoryMovementRepository movementRepository;
 
     public ProductService(
             ProductRepository productRepository,
             ProductCategoryRepository categoryRepository,
-            ActivityLogService activityLogService) {
+            ActivityLogService activityLogService,
+            InventoryMovementRepository movementRepository) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.activityLogService = activityLogService;
+        this.movementRepository = movementRepository;
     }
 
     public List<Product> getAllProducts() {
@@ -52,6 +60,7 @@ public class ProductService {
                 ));
     }
 
+    @Transactional
     public Product createProduct(Product product) {
 
         String sku = product.getSku().trim();
@@ -69,6 +78,8 @@ public class ProductService {
 
         Product saved = productRepository.save(product);
 
+        saveOpeningStock(saved);
+
         activityLogService.logActivity(
                 "CREATE",
                 "PRODUCT",
@@ -79,9 +90,17 @@ public class ProductService {
         return saved;
     }
 
+    // Stock, cost and reorder quantity are changed through inventory only.
+    @Transactional
     public Product updateProduct(Long id, Product updatedProduct) {
 
-        Product existingProduct = getProductById(id);
+        // Locked, so saving details cannot overwrite a stock change made
+        // by an order or purchase at the same moment.
+        Product existingProduct = productRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Product not found with ID: " + id
+                ));
 
         String sku = updatedProduct.getSku().trim();
 
@@ -112,8 +131,17 @@ public class ProductService {
         return saved;
     }
 
+    @Transactional
     public void deleteProduct(Long id) {
         Product product = getProductById(id);
+
+        // A product whose only history is its opening stock was never used.
+        if (movementRepository.countByProductId(id)
+                == movementRepository.countByProductIdAndMovementType(
+                        id, InventoryMovement.OPENING)) {
+            movementRepository.deleteByProductId(id);
+        }
+
         productRepository.delete(product);
 
         activityLogService.logActivity(
@@ -142,6 +170,30 @@ public class ProductService {
 
     public List<Product> getLowStockProducts() {
         return productRepository.findLowStockProducts();
+    }
+
+    // Record the starting stock, so the history explains the full quantity.
+    private void saveOpeningStock(Product product) {
+
+        if (product.getStockQuantity() == 0) {
+            return;
+        }
+
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        InventoryMovement movement = new InventoryMovement();
+        movement.setProduct(product);
+        movement.setQuantityChange(product.getStockQuantity());
+        movement.setPreviousQuantity(0);
+        movement.setNewQuantity(product.getStockQuantity());
+        movement.setReason("Opening stock");
+        movement.setMovementType(InventoryMovement.OPENING);
+        movement.setUnitCost(product.getAverageCost());
+        movement.setPerformedBy(
+                authentication == null ? "SYSTEM" : authentication.getName());
+
+        movementRepository.save(movement);
     }
 
     private ProductCategory resolveCategory(ProductCategory category) {
