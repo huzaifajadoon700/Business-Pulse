@@ -1,6 +1,8 @@
 
 package com.businesspulse.demo.controller;
 
+import com.businesspulse.demo.dto.ReportTable;
+import com.businesspulse.demo.service.BusinessReportService;
 import com.businesspulse.demo.service.ReportExportService;
 import com.businesspulse.demo.service.ReportsService;
 
@@ -15,6 +17,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import java.util.List;
 import java.util.Map;
 
@@ -26,72 +30,75 @@ public class ReportsController {
 
     private final ReportsService reportsService;
     private final ReportExportService reportExportService;
+    private final BusinessReportService businessReportService;
+
     public ReportsController(
             ReportsService reportsService,
-            ReportExportService reportExportService) {
+            ReportExportService reportExportService,
+            BusinessReportService businessReportService) {
+
+        this.businessReportService = businessReportService;
 
         this.reportsService = reportsService;
         this.reportExportService = reportExportService;
     }
+    @GetMapping("/{type}/table")
+    @Operation(summary = "Get a filtered report as a table")
+    public ReportTable getReportTable(
+            @PathVariable String type,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String search,
+            Authentication authentication) {
+
+        checkAccess(type, authentication);
+        return businessReportService.getReport(type, from, to, status, search);
+    }
+
     @GetMapping("/{type}/export")
+    @Operation(summary = "Download a filtered report as CSV or PDF")
     public ResponseEntity<byte[]> exportReport(
             @PathVariable String type,
-
-            @RequestParam(defaultValue = "csv")
-            String format,
-
+            @RequestParam(defaultValue = "csv") String format,
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate from,
-
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate to) {
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String search,
+            Authentication authentication) {
 
-        validateDateRange(from, to);
+        checkAccess(type, authentication);
 
-        if (!List.of("sales", "purchases", "expenses")
-                .contains(type.toLowerCase())) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.NOT_FOUND,
-                    "Invalid report type"
-            );
-        }
-
-        byte[] file;
-        String contentType;
-        String extension;
-
-        if ("csv".equalsIgnoreCase(format)) {
-
-            file = reportExportService.generateCsv(type, from, to);
-            contentType = "text/csv";
-            extension = "csv";
-
-        } else if ("pdf".equalsIgnoreCase(format)) {
-
-            file = reportExportService.generatePdf(type, from, to);
-            contentType = "application/pdf";
-            extension = "pdf";
-
-        } else {
-
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST,
-                    "Supported formats are csv and pdf"
-            );
-        }
-
-        String filename = type.toLowerCase() + "-report." + extension;
+        byte[] file = reportExportService.export(
+                format, type, from, to, status, search);
+        boolean pdf = "pdf".equalsIgnoreCase(format);
 
         return ResponseEntity.ok()
                 .header(
                         HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"" + filename + "\""
+                        "attachment; filename=\"" + type.toLowerCase()
+                                + "-report." + (pdf ? "pdf" : "csv") + "\""
                 )
-                .contentType(MediaType.parseMediaType(contentType))
+                .contentType(pdf
+                        ? MediaType.APPLICATION_PDF
+                        : MediaType.parseMediaType("text/csv"))
                 .body(file);
     }
+
+    private void checkAccess(String type, Authentication authentication) {
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMIN".equals(authority.getAuthority()));
+
+        if (!isAdmin && businessReportService.isAdminOnly(type)) {
+            throw new AccessDeniedException("Admin access required");
+        }
+    }
+
     @GetMapping("/summary")
     @Operation(
             summary = "Get report summary",
