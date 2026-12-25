@@ -24,7 +24,21 @@ const productService = {
     getByCategory: (categoryId) =>
         api.get(`/products/category/${categoryId}`),
 
-    getLowStock: () => api.get('/products/low-stock')
+    getLowStock: () => api.get('/products/low-stock'),
+
+    getImage: (id) => api.get(`/products/${id}/image`, { responseType: 'blob' }),
+
+    uploadImage: (id, file) => {
+        const data = new FormData()
+        data.append('file', file)
+
+        // Without this header the file would be sent as JSON
+        return api.put(`/products/${id}/image`, data, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        })
+    },
+
+    deleteImage: (id) => api.delete(`/products/${id}/image`)
 }
 
 export default productService

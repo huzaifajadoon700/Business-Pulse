@@ -6,6 +6,7 @@ import com.businesspulse.demo.entity.Product;
 import com.businesspulse.demo.entity.ProductCategory;
 import com.businesspulse.demo.repository.InventoryMovementRepository;
 import com.businesspulse.demo.repository.ProductCategoryRepository;
+import com.businesspulse.demo.repository.ProductImageRepository;
 import com.businesspulse.demo.repository.ProductRepository;
 
 import org.springframework.http.HttpStatus;
@@ -25,11 +26,15 @@ public class ProductService {
     private final ActivityLogService activityLogService;
     private final InventoryMovementRepository movementRepository;
 
+    private final ProductImageRepository imageRepository;
+
     public ProductService(
+            ProductImageRepository imageRepository,
             ProductRepository productRepository,
             ProductCategoryRepository categoryRepository,
             ActivityLogService activityLogService,
             InventoryMovementRepository movementRepository) {
+        this.imageRepository = imageRepository;
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.activityLogService = activityLogService;
@@ -142,6 +147,7 @@ public class ProductService {
             movementRepository.deleteByProductId(id);
         }
 
+        imageRepository.deleteById(id);
         productRepository.delete(product);
 
         activityLogService.logActivity(

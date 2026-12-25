@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import {
   Package,
   Plus,
@@ -12,6 +12,7 @@ import {
   Boxes,
 } from 'lucide-vue-next'
 
+import ProductImage from '../components/products/ProductImage.vue'
 import productService from '../services/productService'
 import productCategoryService from '../services/productCategoryService'
 import { useAuth } from '../stores/auth'
@@ -26,6 +27,49 @@ const error = ref('')
 const searchQuery = ref('')
 const showForm = ref(false)
 const editingId = ref(null)
+
+const MAX_PICTURE_BYTES = 2 * 1024 * 1024
+const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+const pictureFile = ref(null)
+const picturePreview = ref('')
+const removePicture = ref(false)
+const viewingProduct = ref(null)
+
+const editingProduct = computed(
+  () =>
+    products.value.find((product) => product.id === editingId.value) || {
+      id: null,
+      imageVersion: null,
+      name: form.value.name,
+    },
+)
+
+function clearPicture() {
+  if (picturePreview.value) URL.revokeObjectURL(picturePreview.value)
+  picturePreview.value = ''
+  pictureFile.value = null
+  removePicture.value = false
+}
+
+function choosePicture(event) {
+  const file = event.target.files[0]
+  clearPicture()
+  error.value = ''
+
+  if (!file) return
+
+  if (!PICTURE_TYPES.includes(file.type) || file.size > MAX_PICTURE_BYTES) {
+    error.value = 'Choose a JPG, PNG or WEBP picture of 2 MB or less.'
+    event.target.value = ''
+    return
+  }
+
+  pictureFile.value = file
+  picturePreview.value = URL.createObjectURL(file)
+}
+
+onBeforeUnmount(clearPicture)
 
 const fetchCategories = async () => {
   categoriesLoading.value = true
@@ -109,12 +153,15 @@ async function fetchProducts() {
 function openAddForm() {
   editingId.value = null
   form.value = emptyForm()
+  clearPicture()
   error.value = ''
   showForm.value = true
 }
 
 function openEditForm(product) {
+  viewingProduct.value = null
   editingId.value = product.id
+  clearPicture()
 
   form.value = {
     name: product.name,
@@ -135,6 +182,7 @@ function closeForm() {
   showForm.value = false
   editingId.value = null
   form.value = emptyForm()
+  clearPicture()
 }
 
 async function saveProduct() {
@@ -180,14 +228,31 @@ async function saveProduct() {
     if (editingId.value) {
       await productService.update(editingId.value, payload)
     } else {
-      await productService.create(payload)
+      const response = await productService.create(payload)
+      // If the picture fails now, saving again must not create a second product
+      editingId.value = response.data.id
+    }
+  } catch (err) {
+    error.value =
+      err.response?.data?.message || 'Unable to save product. Please check the information.'
+    saving.value = false
+    return
+  }
+
+  try {
+    if (pictureFile.value) {
+      await productService.uploadImage(editingId.value, pictureFile.value)
+    } else if (removePicture.value) {
+      await productService.deleteImage(editingId.value)
     }
 
     closeForm()
     await fetchProducts()
   } catch (err) {
-    error.value =
-      err.response?.data?.message || 'Unable to save product. Please check the information.'
+    await fetchProducts()
+    error.value = `The product was saved, but the picture was not. ${
+      err.response?.data?.message || 'Please try again.'
+    }`
   } finally {
     saving.value = false
   }
@@ -352,11 +417,11 @@ onMounted(() => {
             <tr v-for="product in filteredProducts" :key="product.id">
               <td>
                 <div class="product-name">
-                  <div class="product-avatar">
-                    <Package :size="17" />
-                  </div>
+                  <ProductImage :product="product" />
                   <div>
-                    <strong>{{ product.name }}</strong>
+                    <button type="button" class="name-link" @click="viewingProduct = product">
+                      {{ product.name }}
+                    </button>
                     <small>#{{ product.id }}</small>
                   </div>
                 </div>
@@ -409,6 +474,46 @@ onMounted(() => {
 
       <div v-if="!loading && filteredProducts.length" class="table-footer">
         Showing {{ filteredProducts.length }} of {{ totalProducts }} products
+      </div>
+    </div>
+
+    <!-- Product Details Modal -->
+    <div v-if="viewingProduct" class="modal-overlay" @click.self="viewingProduct = null">
+      <div class="modal-card details-card">
+        <div class="modal-header">
+          <div>
+            <h2>{{ viewingProduct.name }}</h2>
+            <p>{{ viewingProduct.sku }}</p>
+          </div>
+
+          <button class="close-btn" @click="viewingProduct = null">
+            <X :size="20" />
+          </button>
+        </div>
+
+        <div class="details-picture">
+          <ProductImage :product="viewingProduct" :size="260" />
+        </div>
+
+        <dl class="details-list">
+          <dt>Category</dt>
+          <dd>{{ viewingProduct.category?.name || 'Uncategorized' }}</dd>
+          <dt>Price</dt>
+          <dd>{{ formatPrice(viewingProduct.price) }}</dd>
+          <dt>Stock</dt>
+          <dd>{{ viewingProduct.stockQuantity }} ({{ stockStatus(viewingProduct) }})</dd>
+          <dt>Availability</dt>
+          <dd>{{ viewingProduct.active ? 'Active' : 'Inactive' }}</dd>
+          <dt>Description</dt>
+          <dd>{{ viewingProduct.description || 'No description' }}</dd>
+        </dl>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" @click="viewingProduct = null">Close</button>
+          <button type="button" class="btn-primary" @click="openEditForm(viewingProduct)">
+            Edit Product
+          </button>
+        </div>
       </div>
     </div>
 
@@ -497,6 +602,41 @@ onMounted(() => {
                required
              />
            </div>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="picture">Picture</label>
+
+            <div class="picture-field">
+              <div v-if="picturePreview" class="picture-preview">
+                <img :src="picturePreview" alt="Chosen picture" />
+              </div>
+              <ProductImage
+                v-else
+                :product="removePicture ? { ...editingProduct, imageVersion: null } : editingProduct"
+                :size="72"
+              />
+
+              <div>
+                <input
+                  id="picture"
+                  :key="`${editingId}-${removePicture}`"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  @change="choosePicture"
+                />
+                <small>JPG, PNG or WEBP, up to 2 MB.</small>
+
+                <label v-if="isAdmin && editingProduct.imageVersion" class="checkbox-label">
+                  <input
+                    v-model="removePicture"
+                    type="checkbox"
+                    :disabled="Boolean(pictureFile)"
+                  />
+                  Remove current picture
+                </label>
+              </div>
+            </div>
           </div>
 
           <div class="form-group full-width">
@@ -973,6 +1113,64 @@ td {
   gap: 10px;
   border-top: 1px solid var(--border, #edf0f5);
   padding-top: 17px;
+}
+
+.name-link {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.name-link:hover {
+  color: #4f46e5;
+  text-decoration: underline;
+}
+.picture-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.picture-field small {
+  display: block;
+  margin-top: 6px;
+}
+.picture-field input[type='file'] {
+  max-width: 100%;
+}
+.picture-preview {
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 9px;
+}
+.picture-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.details-picture {
+  display: flex;
+  justify-content: center;
+  padding: 0;
+}
+.details-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px 18px;
+  padding: 0;
+  font-size: 13px;
+}
+.details-list dt {
+  color: var(--text-secondary, #8490a4);
+}
+.details-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 1000px) {

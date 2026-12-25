@@ -1,6 +1,8 @@
 
 package com.businesspulse.demo.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -69,6 +71,11 @@ public class Product {
     @NotNull
     @Column(nullable = false)
     private Boolean active = true;
+
+    // Empty means no picture. Changes on every upload, so screens reload it.
+    // Set only by the picture upload, never from product JSON.
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Long imageVersion;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -175,6 +182,14 @@ public class Product {
 
     public void setActive(Boolean active) {
         this.active = active;
+    }
+
+    public Long getImageVersion() {
+        return imageVersion;
+    }
+
+    public void setImageVersion(Long imageVersion) {
+        this.imageVersion = imageVersion;
     }
 
     public LocalDateTime getCreatedAt() {
