@@ -1459,7 +1459,7 @@ onMounted(fetchDashboard)
 }
 @media (max-width: 700px) {
   .content-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .welcome-card,
@@ -1617,13 +1617,13 @@ onMounted(fetchDashboard)
 
 @media (max-width: 900px) {
   .finance-stats-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 700px) {
   .finance-analytics-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

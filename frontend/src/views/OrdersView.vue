@@ -1,6 +1,9 @@
 
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
   ShoppingCart, Plus, Search, RefreshCw, Eye,
@@ -323,6 +326,15 @@ async function deleteOrder(order) {
 }
 
 onMounted(fetchData)
+
+const paging = useTable(filteredOrders, {
+  id: 'id',
+  customer: 'customer.name',
+  items: (row) => getOrderItems(row).length,
+  date: 'orderDate',
+  amount: (row) => Number(row.totalAmount),
+  status: 'status',
+})
 </script>
 
 <template>
@@ -426,18 +438,18 @@ onMounted(fetchData)
       <table v-else>
         <thead>
           <tr>
-            <th>Order ID</th>
-            <th>Customer</th>
-            <th>Products</th>
-            <th>Order Date</th>
-            <th>Amount</th>
-            <th>Status</th>
+            <SortHeader :table="paging" column="id">Order ID</SortHeader>
+            <SortHeader :table="paging" column="customer">Customer</SortHeader>
+            <SortHeader :table="paging" column="items">Products</SortHeader>
+            <SortHeader :table="paging" column="date">Order Date</SortHeader>
+            <SortHeader :table="paging" column="amount">Amount</SortHeader>
+            <SortHeader :table="paging" column="status">Status</SortHeader>
             <th>Actions</th>
           </tr>
         </thead>
 
         <tbody>
-          <tr v-for="order in filteredOrders" :key="order.id">
+          <tr v-for="order in paging.rows" :key="order.id">
             <td><strong>#{{ order.id }}</strong></td>
 
             <td>
@@ -490,6 +502,8 @@ onMounted(fetchData)
         </tbody>
       </table>
     </div>
+
+    <TablePager :table="paging" />
 
     <!-- Create / Edit Order -->
     <div v-if="showFormModal" class="modal-overlay" @click.self="closeFormModal">

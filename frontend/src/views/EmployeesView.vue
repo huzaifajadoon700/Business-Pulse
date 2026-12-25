@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue';
 import {
     Users, Plus, Search, Pencil, Trash2, X,
@@ -195,6 +198,13 @@ onMounted(() => {
     fetchEmployees();
     fetchDepartments();
 });
+
+const paging = useTable(filteredEmployees, {
+  name: 'name',
+  department: 'department',
+  salary: (row) => Number(row.salary),
+  joined: 'joiningDate',
+})
 </script>
 
 <template>
@@ -279,16 +289,16 @@ onMounted(() => {
                 <table>
                     <thead>
                         <tr>
-                            <th>EMPLOYEE</th>
-                            <th>DEPARTMENT</th>
-                            <th>SALARY</th>
-                            <th>JOINING DATE</th>
+                            <SortHeader :table="paging" column="name">EMPLOYEE</SortHeader>
+                            <SortHeader :table="paging" column="department">DEPARTMENT</SortHeader>
+                            <SortHeader :table="paging" column="salary">SALARY</SortHeader>
+                            <SortHeader :table="paging" column="joined">JOINING DATE</SortHeader>
                             <th>ACTIONS</th>
                         </tr>
                     </thead>
 
                     <tbody>
-                        <tr v-for="employee in filteredEmployees" :key="employee.id">
+                        <tr v-for="employee in paging.rows" :key="employee.id">
                             <td>
                                 <div class="employee-info">
                                     <div class="avatar">
@@ -344,6 +354,8 @@ onMounted(() => {
                     </tbody>
                 </table>
             </div>
+
+            <TablePager :table="paging" />
         </div>
 
         <!-- Employee Details Modal -->

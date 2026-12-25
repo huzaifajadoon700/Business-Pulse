@@ -1,4 +1,7 @@
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import {
   Package,
@@ -285,6 +288,16 @@ onMounted(() => {
   fetchProducts()
   fetchCategories()
 })
+
+const paging = useTable(filteredProducts, {
+  name: 'name',
+  sku: 'sku',
+  category: 'category.name',
+  price: (row) => Number(row.price),
+  stock: 'stockQuantity',
+  status: (row) => stockStatus(row),
+  active: (row) => (row.active ? 'Active' : 'Inactive'),
+})
 </script>
 
 <template>
@@ -402,19 +415,19 @@ onMounted(() => {
         <table>
           <thead>
             <tr>
-              <th>Product</th>
-              <th>SKU</th>
-              <th>Category</th>
-              <th>Price</th>
-              <th>Stock</th>
-              <th>Status</th>
-              <th>Availability</th>
+              <SortHeader :table="paging" column="name">Product</SortHeader>
+              <SortHeader :table="paging" column="sku">SKU</SortHeader>
+              <SortHeader :table="paging" column="category">Category</SortHeader>
+              <SortHeader :table="paging" column="price">Price</SortHeader>
+              <SortHeader :table="paging" column="stock">Stock</SortHeader>
+              <SortHeader :table="paging" column="status">Status</SortHeader>
+              <SortHeader :table="paging" column="active">Availability</SortHeader>
               <th>Actions</th>
             </tr>
           </thead>
 
           <tbody>
-            <tr v-for="product in filteredProducts" :key="product.id">
+            <tr v-for="product in paging.rows" :key="product.id">
               <td>
                 <div class="product-name">
                   <ProductImage :product="product" />
@@ -472,8 +485,10 @@ onMounted(() => {
         </table>
       </div>
 
+      <TablePager :table="paging" />
+
       <div v-if="!loading && filteredProducts.length" class="table-footer">
-        Showing {{ filteredProducts.length }} of {{ totalProducts }} products
+        {{ filteredProducts.length }} of {{ totalProducts }} products match
       </div>
     </div>
 

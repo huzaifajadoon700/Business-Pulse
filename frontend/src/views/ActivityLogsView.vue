@@ -1,4 +1,7 @@
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
   Activity,
@@ -127,6 +130,14 @@ function resetFilters() {
 }
 
 onMounted(fetchActivities)
+
+const paging = useTable(filteredActivities, {
+  by: 'performedBy',
+  action: 'action',
+  entity: 'entityType',
+  description: 'description',
+  date: 'createdAt',
+})
 </script>
 
 <template>
@@ -246,16 +257,16 @@ onMounted(fetchActivities)
         <table>
           <thead>
             <tr>
-              <th>Performed By</th>
-              <th>Action</th>
-              <th>Entity</th>
-              <th>Description</th>
-              <th>Date & Time</th>
+              <SortHeader :table="paging" column="by">Performed By</SortHeader>
+              <SortHeader :table="paging" column="action">Action</SortHeader>
+              <SortHeader :table="paging" column="entity">Entity</SortHeader>
+              <SortHeader :table="paging" column="description">Description</SortHeader>
+              <SortHeader :table="paging" column="date">Date & Time</SortHeader>
             </tr>
           </thead>
 
           <tbody>
-            <tr v-for="activity in filteredActivities" :key="activity.id">
+            <tr v-for="activity in paging.rows" :key="activity.id">
               <td>
                 <div class="user-cell">
                   <div class="user-avatar">
@@ -290,6 +301,8 @@ onMounted(fetchActivities)
           </tbody>
         </table>
       </div>
+
+      <TablePager :table="paging" />
     </div>
   </div>
 </template>

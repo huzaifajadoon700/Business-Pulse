@@ -25,6 +25,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -141,6 +142,18 @@ public class GlobalExceptionHandler {
 
         log.error("Database integrity violation at {}",
                 request.getRequestURI(), ex);
+
+        // 22001: a text is longer than its database column
+        if (ex.getMostSpecificCause() instanceof SQLException cause
+                && "22001".equals(cause.getSQLState())) {
+
+            return ResponseEntity.badRequest()
+                    .body(createErrorResponse(
+                            HttpStatus.BAD_REQUEST,
+                            "One of the values is too long. Please shorten it.",
+                            request
+                    ));
+        }
 
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(createErrorResponse(

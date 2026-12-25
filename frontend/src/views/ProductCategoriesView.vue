@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
   Tags, Plus, Pencil, Trash2, RefreshCw, X,
@@ -155,6 +158,13 @@ async function deleteCategory(category) {
 }
 
 onMounted(fetchCategories)
+
+const paging = useTable(filteredCategories, {
+  name: 'name',
+  description: 'description',
+  status: (row) => (row.active ? 'Active' : 'Inactive'),
+  created: 'createdAt',
+})
 </script>
 
 <template>
@@ -224,15 +234,15 @@ onMounted(fetchCategories)
         <table>
           <thead>
             <tr>
-              <th>Category</th>
-              <th>Description</th>
-              <th>Status</th>
-              <th>Created</th>
+              <SortHeader :table="paging" column="name">Category</SortHeader>
+              <SortHeader :table="paging" column="description">Description</SortHeader>
+              <SortHeader :table="paging" column="status">Status</SortHeader>
+              <SortHeader :table="paging" column="created">Created</SortHeader>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="category in filteredCategories" :key="category.id">
+            <tr v-for="category in paging.rows" :key="category.id">
               <td>
                 <strong>{{ category.name }}</strong>
                 <small class="subtext">#{{ category.id }}</small>
@@ -267,8 +277,10 @@ onMounted(fetchCategories)
         </table>
       </div>
 
+      <TablePager :table="paging" />
+
       <div class="table-footer">
-        Showing {{ filteredCategories.length }} of {{ categories.length }} categories
+        {{ filteredCategories.length }} of {{ categories.length }} categories match
       </div>
     </div>
 

@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted, watch } from 'vue'
 import {
   FileText,
@@ -484,6 +487,17 @@ function closeModals() {
 }
 
 onMounted(fetchInvoices)
+
+const paging = useTable(filteredInvoices, {
+  number: 'invoiceNumber',
+  customer: (row) => customerName(row),
+  date: 'invoiceDate',
+  due: 'dueDate',
+  total: (row) => Number(row.grandTotal),
+  paid: (row) => Number(row.paidAmount),
+  balance: (row) => Number(row.balance),
+  status: 'paymentStatus',
+})
 </script>
 
 <template>
@@ -631,20 +645,20 @@ onMounted(fetchInvoices)
         <table class="invoice-table">
           <thead>
             <tr>
-              <th>Invoice</th>
-              <th>Customer</th>
-              <th>Invoice Date</th>
-              <th>Due Date</th>
-              <th>Total Amount</th>
-              <th>Paid</th>
-              <th>Balance</th>
-              <th>Status</th>
+              <SortHeader :table="paging" column="number">Invoice</SortHeader>
+              <SortHeader :table="paging" column="customer">Customer</SortHeader>
+              <SortHeader :table="paging" column="date">Invoice Date</SortHeader>
+              <SortHeader :table="paging" column="due">Due Date</SortHeader>
+              <SortHeader :table="paging" column="total">Total Amount</SortHeader>
+              <SortHeader :table="paging" column="paid">Paid</SortHeader>
+              <SortHeader :table="paging" column="balance">Balance</SortHeader>
+              <SortHeader :table="paging" column="status">Status</SortHeader>
               <th class="actions-heading">Actions</th>
             </tr>
           </thead>
 
           <tbody>
-            <tr v-for="invoice in filteredInvoices" :key="invoice.id">
+            <tr v-for="invoice in paging.rows" :key="invoice.id">
               <td>
                 <div class="invoice-number">
                   <FileText :size="17" />
@@ -718,8 +732,10 @@ onMounted(fetchInvoices)
         </table>
       </div>
 
+      <TablePager :table="paging" />
+
       <div class="table-footer" v-if="!loading && filteredInvoices.length">
-        Showing {{ filteredInvoices.length }} of {{ invoices.length }} invoices
+        {{ filteredInvoices.length }} of {{ invoices.length }} invoices match
       </div>
     </section>
 

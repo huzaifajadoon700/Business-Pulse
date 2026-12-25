@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
   Plus,
@@ -142,6 +145,13 @@ async function toggleCategory(category) {
 }
 
 onMounted(fetchCategories)
+
+const paging = useTable(filteredCategories, {
+  name: 'name',
+  description: 'description',
+  status: (row) => (row.active ? 'Active' : 'Inactive'),
+  created: 'createdAt',
+})
 </script>
 
 <template>
@@ -229,16 +239,16 @@ onMounted(fetchCategories)
         <table>
           <thead>
             <tr>
-              <th>CATEGORY</th>
-              <th>DESCRIPTION</th>
-              <th>STATUS</th>
-              <th>CREATED</th>
+              <SortHeader :table="paging" column="name">CATEGORY</SortHeader>
+              <SortHeader :table="paging" column="description">DESCRIPTION</SortHeader>
+              <SortHeader :table="paging" column="status">STATUS</SortHeader>
+              <SortHeader :table="paging" column="created">CREATED</SortHeader>
               <th>ACTIONS</th>
             </tr>
           </thead>
 
           <tbody>
-            <tr v-for="category in filteredCategories" :key="category.id">
+            <tr v-for="category in paging.rows" :key="category.id">
               <td>
                 <div class="category-name">
                   <div class="category-avatar">
@@ -291,6 +301,8 @@ onMounted(fetchCategories)
           </tbody>
         </table>
       </div>
+
+      <TablePager :table="paging" />
     </div>
 
     <div v-if="showModal" class="modal-overlay" @click.self="closeModal">

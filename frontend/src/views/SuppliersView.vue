@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
   Users, Plus, Search, RefreshCw, Eye, Pencil,
@@ -164,6 +167,14 @@ async function toggleStatus(supplier) {
 }
 
 onMounted(fetchSuppliers)
+
+const paging = useTable(filteredSuppliers, {
+  name: 'name',
+  contact: 'contactPerson',
+  phone: 'phone',
+  email: 'email',
+  status: (row) => (row.active ? 'Active' : 'Inactive'),
+})
 </script>
 
 <template>
@@ -229,17 +240,17 @@ onMounted(fetchSuppliers)
       <table v-else>
         <thead>
           <tr>
-            <th>Supplier</th>
-            <th>Contact Person</th>
-            <th>Phone</th>
-            <th>Email</th>
-            <th>Status</th>
+            <SortHeader :table="paging" column="name">Supplier</SortHeader>
+            <SortHeader :table="paging" column="contact">Contact Person</SortHeader>
+            <SortHeader :table="paging" column="phone">Phone</SortHeader>
+            <SortHeader :table="paging" column="email">Email</SortHeader>
+            <SortHeader :table="paging" column="status">Status</SortHeader>
             <th>Actions</th>
           </tr>
         </thead>
 
         <tbody>
-          <tr v-for="supplier in filteredSuppliers" :key="supplier.id">
+          <tr v-for="supplier in paging.rows" :key="supplier.id">
             <td>
               <div class="supplier-cell">
                 <div class="avatar">
@@ -282,6 +293,8 @@ onMounted(fetchSuppliers)
         </tbody>
       </table>
     </div>
+
+    <TablePager :table="paging" />
 
     <!-- Add / Edit -->
     <div v-if="showForm" class="modal-overlay" @click.self="closeForm">

@@ -1,4 +1,7 @@
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted, watch } from 'vue'
 import {
   Banknote,
@@ -370,6 +373,17 @@ watch([monthFilter, yearFilter], () => {
 })
 
 onMounted(fetchPayrolls)
+
+const paging = useTable(filteredPayrolls, {
+  name: 'employeeName',
+  period: (row) => row.year * 12 + row.month,
+  basic: (row) => Number(row.basicSalary),
+  additions: (row) => Number(row.allowances) + Number(row.bonuses),
+  deductions: (row) => Number(row.deductions),
+  net: (row) => Number(row.netSalary),
+  balance: (row) => Number(row.balance),
+  status: (row) => statusLabel(row),
+})
 </script>
 
 <template>
@@ -506,20 +520,20 @@ onMounted(fetchPayrolls)
         <table class="payroll-table">
           <thead>
             <tr>
-              <th>Employee</th>
-              <th>Period</th>
-              <th>Basic Salary</th>
-              <th>Additions</th>
-              <th>Deductions</th>
-              <th>Net Salary</th>
-              <th>Balance</th>
-              <th>Status</th>
+              <SortHeader :table="paging" column="name">Employee</SortHeader>
+              <SortHeader :table="paging" column="period">Period</SortHeader>
+              <SortHeader :table="paging" column="basic">Basic Salary</SortHeader>
+              <SortHeader :table="paging" column="additions">Additions</SortHeader>
+              <SortHeader :table="paging" column="deductions">Deductions</SortHeader>
+              <SortHeader :table="paging" column="net">Net Salary</SortHeader>
+              <SortHeader :table="paging" column="balance">Balance</SortHeader>
+              <SortHeader :table="paging" column="status">Status</SortHeader>
               <th>Actions</th>
             </tr>
           </thead>
 
           <tbody>
-            <tr v-for="item in filteredPayrolls" :key="item.id">
+            <tr v-for="item in paging.rows" :key="item.id">
               <td class="employee-cell">
                 <strong>{{ item.employeeName }}</strong>
                 <small>{{ item.departmentName }}</small>
@@ -598,9 +612,11 @@ onMounted(fetchPayrolls)
         </table>
 
         <div class="table-footer">
-          Showing {{ filteredPayrolls.length }} of {{ payrolls.length }} records
+          {{ filteredPayrolls.length }} of {{ payrolls.length }} records match
         </div>
       </div>
+
+      <TablePager :table="paging" />
     </section>
 
     <!-- Create / Edit -->

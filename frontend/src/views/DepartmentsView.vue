@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue';
 import {
     Building2, Plus, Search, Pencil, Trash2,
@@ -125,6 +128,12 @@ async function deleteDepartment(department) {
 }
 
 onMounted(fetchDepartments);
+
+const paging = useTable(filteredDepartments, {
+  name: 'name',
+  description: 'description',
+  created: 'createdAt',
+})
 </script>
 
 <template>
@@ -194,15 +203,15 @@ onMounted(fetchDepartments);
                 <table>
                     <thead>
                         <tr>
-                            <th>DEPARTMENT</th>
-                            <th>DESCRIPTION</th>
-                            <th>CREATED DATE</th>
+                            <SortHeader :table="paging" column="name">DEPARTMENT</SortHeader>
+                            <SortHeader :table="paging" column="description">DESCRIPTION</SortHeader>
+                            <SortHeader :table="paging" column="created">CREATED DATE</SortHeader>
                             <th v-if="isAdmin">ACTIONS</th>
                         </tr>
                     </thead>
 
                     <tbody>
-                        <tr v-for="department in filteredDepartments"
+                        <tr v-for="department in paging.rows"
                             :key="department.id">
                             <td>
                                 <div class="department-info">
@@ -240,6 +249,8 @@ onMounted(fetchDepartments);
                     </tbody>
                 </table>
             </div>
+
+            <TablePager :table="paging" />
         </div>
 
         <!-- Add / Edit Modal -->

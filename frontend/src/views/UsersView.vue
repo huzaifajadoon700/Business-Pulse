@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
     Users,
@@ -123,6 +126,13 @@ function formatDate(date) {
 }
 
 onMounted(fetchUsers)
+
+const paging = useTable(filteredUsers, {
+  name: 'fullName',
+  email: 'email',
+  role: 'role',
+  joined: 'createdAt',
+})
 </script>
 
 <template>
@@ -209,10 +219,10 @@ onMounted(fetchUsers)
                 <table>
                     <thead>
                         <tr>
-                            <th>User</th>
-                            <th>Email</th>
-                            <th>Role</th>
-                            <th>Joined</th>
+                            <SortHeader :table="paging" column="name">User</SortHeader>
+                            <SortHeader :table="paging" column="email">Email</SortHeader>
+                            <SortHeader :table="paging" column="role">Role</SortHeader>
+                            <SortHeader :table="paging" column="joined">Joined</SortHeader>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -231,7 +241,7 @@ onMounted(fetchUsers)
                             </td>
                         </tr>
 
-                        <tr v-for="item in filteredUsers" :key="item.id">
+                        <tr v-for="item in paging.rows" :key="item.id">
                             <td>
                                 <div class="user-info">
                                     <div class="avatar">
@@ -287,8 +297,10 @@ onMounted(fetchUsers)
 
             </div>
 
+            <TablePager :table="paging" />
+
             <div class="table-footer">
-                Showing {{ filteredUsers.length }} of {{ users.length }} users
+                {{ filteredUsers.length }} of {{ users.length }} users match
             </div>
 
         </div>

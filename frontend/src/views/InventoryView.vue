@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
   Boxes, Package, RefreshCw, Plus, Minus,
@@ -138,6 +141,17 @@ function formatDate(value) {
 }
 
 onMounted(fetchData)
+
+const paging = useTable(filteredHistory, {
+  date: 'createdAt',
+  product: 'product.name',
+  sku: 'product.sku',
+  type: 'movementType',
+  previous: 'previousQuantity',
+  change: 'quantityChange',
+  new: 'newQuantity',
+  reason: 'reason',
+})
 </script>
 
 <template>
@@ -327,18 +341,18 @@ onMounted(fetchData)
         <table>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Product</th>
-              <th>SKU</th>
-              <th>Type</th>
-              <th>Previous Stock</th>
-              <th>Change</th>
-              <th>New Stock</th>
-              <th>Reason</th>
+              <SortHeader :table="paging" column="date">Date</SortHeader>
+              <SortHeader :table="paging" column="product">Product</SortHeader>
+              <SortHeader :table="paging" column="sku">SKU</SortHeader>
+              <SortHeader :table="paging" column="type">Type</SortHeader>
+              <SortHeader :table="paging" column="previous">Previous Stock</SortHeader>
+              <SortHeader :table="paging" column="change">Change</SortHeader>
+              <SortHeader :table="paging" column="new">New Stock</SortHeader>
+              <SortHeader :table="paging" column="reason">Reason</SortHeader>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in filteredHistory" :key="item.id">
+            <tr v-for="item in paging.rows" :key="item.id">
               <td>{{ formatDate(item.createdAt) }}</td>
               <td><strong>{{ item.product?.name || '—' }}</strong></td>
               <td>{{ item.product?.sku || '—' }}</td>
@@ -355,6 +369,8 @@ onMounted(fetchData)
           </tbody>
         </table>
       </div>
+
+      <TablePager :table="paging" />
     </section>
   </div>
 </template>

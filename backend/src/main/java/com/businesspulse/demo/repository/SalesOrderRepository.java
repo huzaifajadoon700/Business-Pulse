@@ -65,6 +65,7 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     @Query("""
             SELECT COALESCE(SUM(o.totalAmount), 0)
             FROM SalesOrder o
+            WHERE UPPER(o.status) <> 'CANCELLED'
             """)
     BigDecimal getTotalOrderValue();
 

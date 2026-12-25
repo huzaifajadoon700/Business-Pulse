@@ -1,4 +1,7 @@
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
   Plus,
@@ -213,6 +216,15 @@ async function toggleExpense(expense) {
 }
 
 onMounted(fetchData)
+
+const paging = useTable(filteredExpenses, {
+  name: 'description',
+  category: 'category.name',
+  date: 'expenseDate',
+  method: 'paymentMethod',
+  amount: (row) => Number(row.amount),
+  status: (row) => (row.active ? 'Active' : 'Inactive'),
+})
 </script>
 
 <template>
@@ -304,18 +316,18 @@ onMounted(fetchData)
         <table>
           <thead>
             <tr>
-              <th>EXPENSE</th>
-              <th>CATEGORY</th>
-              <th>DATE</th>
-              <th>PAYMENT METHOD</th>
-              <th>AMOUNT</th>
-              <th>STATUS</th>
+              <SortHeader :table="paging" column="name">EXPENSE</SortHeader>
+              <SortHeader :table="paging" column="category">CATEGORY</SortHeader>
+              <SortHeader :table="paging" column="date">DATE</SortHeader>
+              <SortHeader :table="paging" column="method">PAYMENT METHOD</SortHeader>
+              <SortHeader :table="paging" column="amount">AMOUNT</SortHeader>
+              <SortHeader :table="paging" column="status">STATUS</SortHeader>
               <th>ACTIONS</th>
             </tr>
           </thead>
 
           <tbody>
-            <tr v-for="expense in filteredExpenses" :key="expense.id">
+            <tr v-for="expense in paging.rows" :key="expense.id">
               <td>
                 <div class="expense-info">
                   <strong>
@@ -367,6 +379,8 @@ onMounted(fetchData)
           </tbody>
         </table>
       </div>
+
+      <TablePager :table="paging" />
     </div>
 
     <div v-if="showModal" class="modal-overlay" @click.self="closeModal">

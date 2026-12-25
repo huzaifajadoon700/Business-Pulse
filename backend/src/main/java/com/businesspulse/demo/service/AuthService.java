@@ -18,15 +18,18 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final ActivityLogService activityLogService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService) {
+            JwtService jwtService,
+            ActivityLogService activityLogService) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.activityLogService = activityLogService;
     }
 
     // Register a new user
@@ -51,6 +54,14 @@ public class AuthService {
         user.setRole("USER");
 
         User savedUser = userRepository.save(user);
+
+        activityLogService.logActivity(
+                savedUser.getEmail(),
+                "REGISTER",
+                "USER",
+                savedUser.getId(),
+                "Registered a new account"
+        );
 
         String token = jwtService.generateToken(savedUser.getEmail());
 

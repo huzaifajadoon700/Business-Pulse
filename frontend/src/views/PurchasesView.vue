@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
   Plus, Search, RefreshCw, Eye, PackageCheck, XCircle,
@@ -317,6 +320,15 @@ const cancelPurchase = async (purchase) => {
 }
 
 onMounted(loadData)
+
+const paging = useTable(filteredPurchases, {
+  id: 'id',
+  supplier: 'supplier.name',
+  items: (row) => row.items?.length || 0,
+  total: (row) => Number(row.totalAmount),
+  date: 'createdAt',
+  status: 'status',
+})
 </script>
 
 <template>
@@ -411,18 +423,18 @@ onMounted(loadData)
         <table>
           <thead>
             <tr>
-              <th>Purchase ID</th>
-              <th>Supplier</th>
-              <th>Items</th>
-              <th>Total Amount</th>
-              <th>Date</th>
-              <th>Status</th>
+              <SortHeader :table="paging" column="id">Purchase ID</SortHeader>
+              <SortHeader :table="paging" column="supplier">Supplier</SortHeader>
+              <SortHeader :table="paging" column="items">Items</SortHeader>
+              <SortHeader :table="paging" column="total">Total Amount</SortHeader>
+              <SortHeader :table="paging" column="date">Date</SortHeader>
+              <SortHeader :table="paging" column="status">Status</SortHeader>
               <th>Actions</th>
             </tr>
           </thead>
 
           <tbody>
-            <tr v-for="purchase in filteredPurchases" :key="purchase.id">
+            <tr v-for="purchase in paging.rows" :key="purchase.id">
               <td class="purchase-id">#{{ purchase.id }}</td>
 
               <td>
@@ -485,6 +497,8 @@ onMounted(loadData)
         <h3>No purchases found</h3>
         <p>Create your first purchase order to get started.</p>
       </div>
+
+      <TablePager :table="paging" />
     </div>
 
     <!-- Create Purchase Modal -->

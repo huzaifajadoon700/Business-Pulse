@@ -1,5 +1,8 @@
 
 <script setup>
+import SortHeader from '../components/table/SortHeader.vue'
+import TablePager from '../components/table/TablePager.vue'
+import { useTable } from '../composables/useTable'
 import { ref, computed, onMounted } from 'vue'
 import {
   Users, Plus, Search, RefreshCw, Eye, Pencil,
@@ -159,6 +162,13 @@ function formatDate(date) {
 }
 
 onMounted(fetchCustomers)
+
+const paging = useTable(filteredCustomers, {
+  name: 'name',
+  company: 'company',
+  phone: 'phone',
+  created: 'createdAt',
+})
 </script>
 
 <template>
@@ -228,17 +238,17 @@ onMounted(fetchCustomers)
       <table v-else>
         <thead>
           <tr>
-            <th>Customer</th>
-            <th>Company</th>
-            <th>Phone</th>
-            <th>Created Date</th>
+            <SortHeader :table="paging" column="name">Customer</SortHeader>
+            <SortHeader :table="paging" column="company">Company</SortHeader>
+            <SortHeader :table="paging" column="phone">Phone</SortHeader>
+            <SortHeader :table="paging" column="created">Created Date</SortHeader>
             <th>Actions</th>
           </tr>
         </thead>
 
         <tbody>
           <tr
-            v-for="customer in filteredCustomers"
+            v-for="customer in paging.rows"
             :key="customer.id"
           >
             <td>
@@ -290,6 +300,8 @@ onMounted(fetchCustomers)
         </tbody>
       </table>
     </div>
+
+    <TablePager :table="paging" />
 
     <!-- Add / Edit Customer Modal -->
     <div
