@@ -123,7 +123,7 @@ async function deleteDepartment(department) {
         await fetchDepartments();
     } catch (err) {
         console.error(err);
-        error.value = 'Unable to delete department.';
+        error.value = err.response?.data?.message || 'Unable to delete department.';
     }
 }
 

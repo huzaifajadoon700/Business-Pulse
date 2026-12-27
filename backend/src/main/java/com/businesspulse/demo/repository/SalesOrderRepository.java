@@ -156,4 +156,9 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
             )
             """)
     List<Object[]> getCompletedWithoutInvoice();
+
+    boolean existsByCustomerId(Long customerId);
+
+    @Query("SELECT COUNT(i) > 0 FROM OrderItem i WHERE i.product.id = :productId")
+    boolean existsByProductId(@Param("productId") Long productId);
 }

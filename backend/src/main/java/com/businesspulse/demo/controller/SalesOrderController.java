@@ -17,7 +17,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
-@CrossOrigin(origins = "http://localhost:5173")
 @Tag(name = "Order Management",
         description = "APIs for managing customer sales orders.")
 public class SalesOrderController {

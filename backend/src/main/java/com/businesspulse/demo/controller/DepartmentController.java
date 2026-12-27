@@ -3,6 +3,7 @@ package com.businesspulse.demo.controller;
 
 import com.businesspulse.demo.entity.Department;
 import com.businesspulse.demo.repository.DepartmentRepository;
+import com.businesspulse.demo.repository.EmployeeRepository;
 import com.businesspulse.demo.service.ActivityLogService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,6 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,7 +23,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/departments")
-@CrossOrigin(origins = "http://localhost:5173")
 @Tag(
         name = "Department Management",
         description = "APIs for creating, retrieving, updating, and deleting departments."
@@ -30,11 +31,14 @@ public class DepartmentController {
 
     private final DepartmentRepository departmentRepository;
     private final ActivityLogService activityLogService;
+    private final EmployeeRepository employeeRepository;
 
     public DepartmentController(
             DepartmentRepository departmentRepository,
-            ActivityLogService activityLogService) {
+            ActivityLogService activityLogService,
+            EmployeeRepository employeeRepository) {
         this.departmentRepository = departmentRepository;
+        this.employeeRepository = employeeRepository;
         this.activityLogService = activityLogService;
     }
 
@@ -103,6 +107,7 @@ public class DepartmentController {
     }
 
     @PutMapping("/{id}")
+    @Transactional
     @Operation(
             summary = "Update department",
             description = "Updates the name and description of an existing department."
@@ -140,6 +145,7 @@ public class DepartmentController {
         department.setDescription(updatedDepartment.getDescription());
 
         Department saved = departmentRepository.save(department);
+        employeeRepository.renameDepartment(saved.getId(), saved.getName());
 
         activityLogService.logActivity(
                 "UPDATE",
@@ -168,6 +174,13 @@ public class DepartmentController {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Department not found"
+            );
+        }
+
+        if (employeeRepository.existsByDepartmentEntityId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This department has employees. Move them to another department first."
             );
         }
 

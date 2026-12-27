@@ -20,7 +20,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/customers")
-@CrossOrigin(origins = "http://localhost:5173")
 @Tag(name = "Customer Management", description = "APIs for managing business customers.")
 public class CustomerController {
 

@@ -1,6 +1,7 @@
 
 package com.businesspulse.demo.service;
 
+import com.businesspulse.demo.repository.SalesOrderRepository;
 import com.businesspulse.demo.entity.Customer;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
 import com.businesspulse.demo.repository.CustomerRepository;
@@ -34,6 +35,9 @@ class CustomerServiceTest {
 
     @Mock
     private ActivityLogService activityLogService;
+
+    @Mock
+    private SalesOrderRepository salesOrderRepository;
 
     @InjectMocks
     private CustomerService customerService;
@@ -239,6 +243,8 @@ class CustomerServiceTest {
 
         InOrder inOrder = inOrder(activityLogService, customerRepository);
 
+        inOrder.verify(customerRepository).delete(customer);
+
         inOrder.verify(activityLogService).logActivity(
                 "SYSTEM",
                 "DELETE",
@@ -246,8 +252,6 @@ class CustomerServiceTest {
                 1L,
                 "Deleted customer: Ali Khan"
         );
-
-        inOrder.verify(customerRepository).delete(customer);
     }
 
     @Test
@@ -262,6 +266,23 @@ class CustomerServiceTest {
         );
 
         verify(customerRepository, never()).delete(any(Customer.class));
+        verifyNoInteractions(activityLogService);
+    }
+
+    @Test
+    void deleteCustomerShouldRefuseWhenCustomerHasOrders() {
+
+        when(customerRepository.findById(1L))
+                .thenReturn(Optional.of(customer));
+        when(salesOrderRepository.existsByCustomerId(1L))
+                .thenReturn(true);
+
+        assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> customerService.deleteCustomer(1L)
+        );
+
+        verify(customerRepository, never()).delete(customer);
         verifyNoInteractions(activityLogService);
     }
 }

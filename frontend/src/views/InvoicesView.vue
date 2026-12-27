@@ -1,5 +1,6 @@
 
 <script setup>
+import { toDateInput } from '../utils/date'
 import SortHeader from '../components/table/SortHeader.vue'
 import TablePager from '../components/table/TablePager.vue'
 import { useTable } from '../composables/useTable'
@@ -48,12 +49,12 @@ const showDetailsModal = ref(false)
 
 const selectedInvoice = ref(null)
 
-const today = new Date().toISOString().slice(0, 10)
+const today = toDateInput()
 
 function getDateAfterDays(days) {
   const date = new Date()
   date.setDate(date.getDate() + days)
-  return date.toISOString().slice(0, 10)
+  return toDateInput(date)
 }
 
 const invoiceForm = ref({

@@ -1,5 +1,6 @@
 package com.businesspulse.demo.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.businesspulse.demo.entity.Employee;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -33,4 +34,15 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
         ORDER BY d.name
     """)
     List<Object[]> getSalaryByDepartment();
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+
+    boolean existsByDepartmentEntityId(Long departmentId);
+
+    // Keeps the department name stored on each employee in step with a rename
+    @Modifying
+    @Query("UPDATE Employee e SET e.department = :name WHERE e.departmentEntity.id = :departmentId")
+    int renameDepartment(@Param("departmentId") Long departmentId, @Param("name") String name);
 }

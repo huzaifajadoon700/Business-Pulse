@@ -98,4 +98,7 @@ public interface PurchaseOrderRepository
         ORDER BY month
         """, nativeQuery = true)
     List<Object[]> getMonthlyPurchaseExpenses();
+
+    @Query("SELECT COUNT(i) > 0 FROM PurchaseOrderItem i WHERE i.product.id = :productId")
+    boolean existsByProductId(@Param("productId") Long productId);
 }

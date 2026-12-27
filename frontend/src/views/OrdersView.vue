@@ -1,6 +1,7 @@
 
 
 <script setup>
+import { toDateInput } from '../utils/date'
 import SortHeader from '../components/table/SortHeader.vue'
 import TablePager from '../components/table/TablePager.vue'
 import { useTable } from '../composables/useTable'
@@ -33,7 +34,7 @@ const selectedOrder = ref(null)
 
 const form = ref({
   customerId: '',
-  orderDate: new Date().toISOString().split('T')[0],
+  orderDate: toDateInput(),
   status: 'Pending',
   notes: '',
   items: []
@@ -151,7 +152,7 @@ async function fetchData() {
 function resetForm() {
   form.value = {
     customerId: '',
-    orderDate: new Date().toISOString().split('T')[0],
+    orderDate: toDateInput(),
     status: 'Pending',
     notes: '',
     items: []

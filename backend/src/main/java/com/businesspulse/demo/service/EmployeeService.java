@@ -53,8 +53,19 @@ public class EmployeeService {
         return "SYSTEM";
     }
 
+    private ResponseStatusException duplicateEmail() {
+        return new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "An employee with this email already exists"
+        );
+    }
+
     // Add employee
     public Employee createEmployee(Employee employee) {
+
+        if (employeeRepository.existsByEmailIgnoreCase(employee.getEmail())) {
+            throw duplicateEmail();
+        }
 
         Department department = departmentRepository
                 .findByNameIgnoreCase(employee.getDepartment())
@@ -62,6 +73,7 @@ public class EmployeeService {
                         "Department not found: " + employee.getDepartment()
                 ));
 
+        employee.setDepartment(department.getName());
         employee.setDepartmentEntity(department);
 
         Employee savedEmployee = employeeRepository.save(employee);
@@ -91,6 +103,11 @@ public class EmployeeService {
 
         Employee employee = getEmployeeById(id);
 
+        if (employeeRepository.existsByEmailIgnoreCaseAndIdNot(
+                updatedEmployee.getEmail(), id)) {
+            throw duplicateEmail();
+        }
+
         Department department = departmentRepository
                 .findByNameIgnoreCase(updatedEmployee.getDepartment())
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -99,7 +116,7 @@ public class EmployeeService {
 
         employee.setName(updatedEmployee.getName());
         employee.setEmail(updatedEmployee.getEmail());
-        employee.setDepartment(updatedEmployee.getDepartment());
+        employee.setDepartment(department.getName());
         employee.setDepartmentEntity(department);
         employee.setSalary(updatedEmployee.getSalary());
         employee.setJoiningDate(updatedEmployee.getJoiningDate());

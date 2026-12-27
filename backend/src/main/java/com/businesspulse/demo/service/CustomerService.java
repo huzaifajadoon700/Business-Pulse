@@ -3,6 +3,7 @@ package com.businesspulse.demo.service;
 
 import com.businesspulse.demo.entity.Customer;
 import com.businesspulse.demo.repository.CustomerRepository;
+import com.businesspulse.demo.repository.SalesOrderRepository;
 import com.businesspulse.demo.exception.ResourceNotFoundException;
 
 import org.springframework.http.HttpStatus;
@@ -19,9 +20,13 @@ public class CustomerService {
     private final CustomerRepository customerRepository;
     private final ActivityLogService activityLogService;
 
+    private final SalesOrderRepository salesOrderRepository;
+
     public CustomerService(
             CustomerRepository customerRepository,
-            ActivityLogService activityLogService) {
+            ActivityLogService activityLogService,
+            SalesOrderRepository salesOrderRepository) {
+        this.salesOrderRepository = salesOrderRepository;
 
         this.customerRepository = customerRepository;
         this.activityLogService = activityLogService;
@@ -112,6 +117,15 @@ public class CustomerService {
 
         Customer customer = getCustomerById(id);
 
+        if (salesOrderRepository.existsByCustomerId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This customer has orders and cannot be deleted"
+            );
+        }
+
+        customerRepository.delete(customer);
+
         activityLogService.logActivity(
                 getCurrentUserEmail(),
                 "DELETE",
@@ -119,7 +133,5 @@ public class CustomerService {
                 customer.getId(),
                 "Deleted customer: " + customer.getName()
         );
-
-        customerRepository.delete(customer);
     }
 }

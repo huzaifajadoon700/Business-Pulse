@@ -144,7 +144,7 @@ async function deleteCustomer(customer) {
     await fetchCustomers()
   } catch (err) {
     console.error(err)
-    error.value = 'Unable to delete customer.'
+    error.value = err.response?.data?.message || 'Unable to delete customer.'
   }
 }
 

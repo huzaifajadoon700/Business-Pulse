@@ -8,6 +8,8 @@ import com.businesspulse.demo.repository.InventoryMovementRepository;
 import com.businesspulse.demo.repository.ProductCategoryRepository;
 import com.businesspulse.demo.repository.ProductImageRepository;
 import com.businesspulse.demo.repository.ProductRepository;
+import com.businesspulse.demo.repository.PurchaseOrderRepository;
+import com.businesspulse.demo.repository.SalesOrderRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -27,13 +29,19 @@ public class ProductService {
     private final InventoryMovementRepository movementRepository;
 
     private final ProductImageRepository imageRepository;
+    private final SalesOrderRepository salesOrderRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
 
     public ProductService(
             ProductImageRepository imageRepository,
             ProductRepository productRepository,
             ProductCategoryRepository categoryRepository,
             ActivityLogService activityLogService,
-            InventoryMovementRepository movementRepository) {
+            InventoryMovementRepository movementRepository,
+            SalesOrderRepository salesOrderRepository,
+            PurchaseOrderRepository purchaseOrderRepository) {
+        this.salesOrderRepository = salesOrderRepository;
+        this.purchaseOrderRepository = purchaseOrderRepository;
         this.imageRepository = imageRepository;
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
@@ -141,11 +149,21 @@ public class ProductService {
         Product product = getProductById(id);
 
         // A product whose only history is its opening stock was never used.
-        if (movementRepository.countByProductId(id)
-                == movementRepository.countByProductIdAndMovementType(
-                        id, InventoryMovement.OPENING)) {
-            movementRepository.deleteByProductId(id);
+        boolean used = salesOrderRepository.existsByProductId(id)
+                || purchaseOrderRepository.existsByProductId(id)
+                || movementRepository.countByProductId(id)
+                != movementRepository.countByProductIdAndMovementType(
+                        id, InventoryMovement.OPENING);
+
+        if (used) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This product has orders, purchases or stock history. "
+                            + "Deactivate it instead of deleting."
+            );
         }
+
+        movementRepository.deleteByProductId(id);
 
         imageRepository.deleteById(id);
         productRepository.delete(product);

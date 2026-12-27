@@ -1,6 +1,7 @@
 
 package com.businesspulse.demo.controller;
 
+import com.businesspulse.demo.repository.EmployeeRepository;
 import com.businesspulse.demo.entity.Department;
 import com.businesspulse.demo.repository.DepartmentRepository;
 import com.businesspulse.demo.service.ActivityLogService;
@@ -30,6 +31,9 @@ class DepartmentControllerTest {
 
     @Mock
     private ActivityLogService activityLogService;
+
+    @Mock
+    private EmployeeRepository employeeRepository;
 
     @InjectMocks
     private DepartmentController departmentController;
@@ -148,6 +152,7 @@ class DepartmentControllerTest {
         assertEquals("Updated description", result.getDescription());
 
         verify(departmentRepository).save(department);
+        verify(employeeRepository).renameDepartment(1L, "Software Engineering");
     }
 
     @Test
@@ -240,5 +245,20 @@ class DepartmentControllerTest {
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
 
         verify(departmentRepository, never()).deleteById(99L);
+    }
+
+    @Test
+    void deleteDepartmentShouldRefuseWhenItHasEmployees() {
+
+        when(departmentRepository.existsById(1L)).thenReturn(true);
+        when(employeeRepository.existsByDepartmentEntityId(1L)).thenReturn(true);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> departmentController.deleteDepartment(1L)
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(departmentRepository, never()).deleteById(1L);
     }
 }

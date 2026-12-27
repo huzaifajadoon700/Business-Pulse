@@ -226,4 +226,19 @@ class EmployeeServiceTest {
         verify(employeeRepository, never()).delete(any());
         verifyNoInteractions(activityLogService);
     }
+
+    @Test
+    void createEmployeeShouldRejectEmailThatDiffersOnlyInCase() {
+
+        employee.setEmail("ALI@example.com");
+        when(employeeRepository.existsByEmailIgnoreCase("ALI@example.com"))
+                .thenReturn(true);
+
+        assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> employeeService.createEmployee(employee)
+        );
+
+        verify(employeeRepository, never()).save(employee);
+    }
 }

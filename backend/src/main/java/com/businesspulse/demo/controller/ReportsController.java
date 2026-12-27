@@ -24,7 +24,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/reports")
-@CrossOrigin(origins = "http://localhost:5173")
 @Tag(name = "Reports & Analytics", description = "Business reports and sales analytics APIs.")
 public class ReportsController {
 
