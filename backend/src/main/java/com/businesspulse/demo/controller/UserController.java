@@ -1,6 +1,7 @@
 
 package com.businesspulse.demo.controller;
 
+import com.businesspulse.demo.dto.RegisterRequest;
 import com.businesspulse.demo.dto.UserResponse;
 import com.businesspulse.demo.dto.UpdateUserRoleRequest;
 import com.businesspulse.demo.entity.User;
@@ -14,6 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 
 import jakarta.validation.Valid;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 
@@ -44,6 +46,17 @@ public class UserController {
         return users.stream()
                 .map(UserResponse::new)
                 .toList();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Add user", description = "Creates a staff account. Admin access required.")
+    public UserResponse createUser(
+            @Valid @RequestBody RegisterRequest request,
+            Authentication authentication) {
+
+        return new UserResponse(
+                userService.createUser(request, authentication.getName()));
     }
 
     @PutMapping("/{id}/role")

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { UserRound, Mail, LockKeyhole, UserPlus } from 'lucide-vue-next'
 import api from '../services/api'
@@ -13,6 +13,15 @@ const email = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref('')
+
+onMounted(async () => {
+  try {
+    const response = await api.get('/auth/registration-open')
+    if (!response.data.open) router.replace('/login')
+  } catch {
+    // The backend refuses a closed registration anyway
+  }
+})
 
 async function handleRegister() {
   error.value = ''
@@ -55,8 +64,8 @@ async function handleRegister() {
           <UserPlus :size="26" />
         </div>
 
-        <h1>Create Account</h1>
-        <p>Register for BusinessPulse</p>
+        <h1>Create Admin Account</h1>
+        <p>Set up the first BusinessPulse account</p>
       </div>
 
       <form @submit.prevent="handleRegister">

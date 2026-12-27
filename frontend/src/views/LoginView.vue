@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { LockKeyhole, Mail, LogIn } from 'lucide-vue-next'
 import api from '../services/api'
@@ -12,6 +12,16 @@ const email = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref('')
+const registrationOpen = ref(false)
+
+onMounted(async () => {
+  try {
+    const response = await api.get('/auth/registration-open')
+    registrationOpen.value = response.data.open
+  } catch {
+    // Signing in still works; the sign-up link just stays hidden
+  }
+})
 
 async function handleLogin() {
   error.value = ''
@@ -93,10 +103,11 @@ async function handleLogin() {
         </button>
       </form>
 
-      <p class="footer-text">
-        Don't have an account?
-        <RouterLink to="/register">Sign up</RouterLink>
+      <p v-if="registrationOpen" class="footer-text">
+        First time here?
+        <RouterLink to="/register">Create the admin account</RouterLink>
       </p>
+      <p v-else class="footer-text">Need an account? Ask your administrator.</p>
 
       <p class="footer-text secondary-footer">BusinessPulse Management System</p>
     </div>

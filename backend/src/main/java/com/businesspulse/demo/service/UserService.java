@@ -1,6 +1,7 @@
 
 package com.businesspulse.demo.service;
 
+import com.businesspulse.demo.dto.RegisterRequest;
 import com.businesspulse.demo.entity.User;
 import com.businesspulse.demo.repository.UserRepository;
 
@@ -28,24 +29,35 @@ public class UserService {
         this.activityLogService = activityLogService;
     }
 
-    // Register a new user
-    public User registerUser(User user) {
+    // An administrator adds an account; it starts with the USER role
+    public User createUser(RegisterRequest request, String adminEmail) {
 
-        if (userRepository.existsByEmailIgnoreCase(user.getEmail())) {
-            throw new IllegalArgumentException(
+        String email = request.getEmail().trim().toLowerCase();
+
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Email is already registered"
             );
         }
 
-        // Encrypt password before saving
-        user.setPassword(
-                passwordEncoder.encode(user.getPassword())
-        );
-
-        // New registrations receive USER role
+        User user = new User();
+        user.setFullName(request.getFullName().trim());
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole("USER");
 
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+
+        activityLogService.logActivity(
+                adminEmail,
+                "CREATE",
+                "USER",
+                savedUser.getId(),
+                "Created user: " + savedUser.getEmail()
+        );
+
+        return savedUser;
     }
 
     // Find user by email

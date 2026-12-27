@@ -9,6 +9,7 @@ import {
     Search,
     RefreshCw,
     Trash2,
+    UserPlus,
     ShieldCheck,
     UserRound,
     AlertCircle
@@ -26,6 +27,38 @@ const success = ref('')
 const searchQuery = ref('')
 const updatingId = ref(null)
 const deletingId = ref(null)
+const emptyUser = () => ({ fullName: '', email: '', password: '' })
+const showAddForm = ref(false)
+const newUser = ref(emptyUser())
+const creating = ref(false)
+const createError = ref('')
+
+function openAddForm() {
+    newUser.value = emptyUser()
+    createError.value = ''
+    showAddForm.value = true
+}
+
+async function createUser() {
+    createError.value = ''
+    success.value = ''
+    creating.value = true
+
+    try {
+        const response = await api.post('/users', newUser.value)
+
+        users.value.push({ ...response.data, selectedRole: response.data.role })
+        success.value = `${response.data.fullName} was added.`
+        showAddForm.value = false
+    } catch (err) {
+        const data = err.response?.data
+        createError.value = Object.values(data?.fieldErrors || {}).join(' ') ||
+            data?.message ||
+            'Unable to add user.'
+    } finally {
+        creating.value = false
+    }
+}
 
 const filteredUsers = computed(() => {
     const query = searchQuery.value.toLowerCase().trim()
@@ -144,10 +177,49 @@ const paging = useTable(filteredUsers, {
                 <p>Manage registered users and their permissions.</p>
             </div>
 
-            <button class="refresh-btn" @click="fetchUsers" :disabled="loading">
-                <RefreshCw :size="17" :class="{ spinning: loading }" />
-                Refresh
-            </button>
+            <div class="heading-actions">
+                <button class="refresh-btn" @click="fetchUsers" :disabled="loading">
+                    <RefreshCw :size="17" :class="{ spinning: loading }" />
+                    Refresh
+                </button>
+                <button class="add-btn" @click="openAddForm">
+                    <UserPlus :size="17" />
+                    Add User
+                </button>
+            </div>
+        </div>
+
+        <div v-if="showAddForm" class="modal-backdrop" @click.self="showAddForm = false">
+            <form class="modal" @submit.prevent="createUser">
+                <h2>Add User</h2>
+                <p>The new account starts as a regular user.</p>
+
+                <label for="new-user-name">Full name</label>
+                <input id="new-user-name" v-model="newUser.fullName" required maxlength="100" autocomplete="off" />
+
+                <label for="new-user-email">Email</label>
+                <input id="new-user-email" v-model="newUser.email" type="email" required autocomplete="off" />
+
+                <label for="new-user-password">Temporary password</label>
+                <input
+                    id="new-user-password"
+                    v-model="newUser.password"
+                    type="password"
+                    required
+                    minlength="8"
+                    maxlength="72"
+                    autocomplete="new-password"
+                />
+
+                <div v-if="createError" class="message error-message">{{ createError }}</div>
+
+                <div class="modal-actions">
+                    <button type="button" class="refresh-btn" @click="showAddForm = false">Cancel</button>
+                    <button type="submit" class="add-btn" :disabled="creating">
+                        {{ creating ? 'Adding...' : 'Add User' }}
+                    </button>
+                </div>
+            </form>
         </div>
 
         <!-- Statistics -->
@@ -350,6 +422,67 @@ const paging = useTable(filteredUsers, {
 .refresh-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+.heading-actions,
+.modal-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.add-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 15px;
+    background: #2563eb;
+    border: none;
+    border-radius: 8px;
+    color: white;
+    cursor: pointer;
+}
+
+.add-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.45);
+}
+
+.modal {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 24px;
+    background: white;
+    border-radius: 12px;
+}
+
+.modal p,
+.modal label {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.modal input {
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.modal-actions {
+    justify-content: flex-end;
+    margin-top: 8px;
 }
 
 .spinning {

@@ -32,13 +32,19 @@ public class AuthService {
         this.activityLogService = activityLogService;
     }
 
-    // Register a new user
-    public AuthResponse register(RegisterRequest request) {
+    // Public signup is only for the very first account of a new installation
+    public boolean isRegistrationOpen() {
+        return userRepository.count() == 0;
+    }
 
-        if (userRepository.existsByEmailIgnoreCase(request.getEmail())) {
+    // Register the first administrator. Synchronized so that two requests
+    // cannot both see an empty user table.
+    public synchronized AuthResponse register(RegisterRequest request) {
+
+        if (!isRegistrationOpen()) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Email is already registered"
+                    HttpStatus.FORBIDDEN,
+                    "Registration is closed. Ask an administrator to create your account."
             );
         }
 
@@ -50,8 +56,7 @@ public class AuthService {
                 passwordEncoder.encode(request.getPassword())
         );
 
-        // Public registration always creates a normal USER
-        user.setRole("USER");
+        user.setRole("ADMIN");
 
         User savedUser = userRepository.save(user);
 
@@ -60,7 +65,7 @@ public class AuthService {
                 "REGISTER",
                 "USER",
                 savedUser.getId(),
-                "Registered a new account"
+                "Registered the first administrator account"
         );
 
         String token = jwtService.generateToken(savedUser.getEmail());
