@@ -2,6 +2,24 @@
 
 A web-based ERP for a small business. It keeps employees and payroll, customers and sales, suppliers and purchases, stock, expenses and accounting in one place, with role-based access for admins and staff.
 
+## Screenshots
+
+All names and numbers are sample data.
+
+![Dashboard with employees, orders, revenue and profit](docs/screenshots/dashboard.png)
+
+| Orders | Invoices |
+| --- | --- |
+| ![Sales orders list](docs/screenshots/orders.png) | ![Invoices with paid and unpaid status](docs/screenshots/invoices.png) |
+
+| Inventory | Accounting |
+| --- | --- |
+| ![Stock adjustment and low stock alerts](docs/screenshots/inventory.png) | ![Sales and costs by month](docs/screenshots/accounting.png) |
+
+| Payroll | Reports |
+| --- | --- |
+| ![Monthly payroll records](docs/screenshots/payroll.png) | ![Sales report with CSV and PDF export](docs/screenshots/reports.png) |
+
 ## Features
 
 - **Dashboard:** totals, charts, low stock, recent orders and purchases.
@@ -90,3 +108,7 @@ This project is set up to run on a local computer and has no production deployme
 - There is no limit on repeated wrong login attempts and no password reset by email.
 - The login token is stored in the browser's local storage.
 - The database schema is updated by Hibernate, with no migration scripts.
+
+## Author
+
+Huzaifa Jadoon, full stack developer. [LinkedIn](https://linkedin.com/in/hkjadoon) · [Fiverr](https://www.fiverr.com/huzaifakhan155)
