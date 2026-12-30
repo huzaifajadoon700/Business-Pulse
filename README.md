@@ -111,4 +111,4 @@ This project is set up to run on a local computer and has no production deployme
 
 ## Author
 
-Huzaifa Jadoon, full stack developer. [LinkedIn](https://linkedin.com/in/hkjadoon) · [Fiverr](https://www.fiverr.com/huzaifakhan155)
+Huzaifa Jadoon, full stack developer. [LinkedIn](https://linkedin.com/in/hkjadoon)
